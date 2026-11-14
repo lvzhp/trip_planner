@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trace Planner · 新增外观 A2 · C 原型</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/tokens.css">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div class="app proto" id="app">
+
+  <!-- ======================= 顶栏 ======================= -->
+  <header class="appbar">
+    <a class="initial-link" href="http://127.0.0.1:5180/t/xj-2026-wuyi" target="_blank" rel="noopener" title="打开已冻结的初始模式">
+      <span class="initial-dot" aria-hidden="true"></span>
+      <span class="initial-text">初始模式</span>
+    </a>
+
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true" id="brandMark"></span>
+      <div class="title-block">
+        <h1>大理 5 天带爸妈慢游</h1>
+        <p class="sub">10/24–28 · 成都出发 · 3 人 · 慢节奏</p>
+      </div>
+    </div>
+
+    <span class="proto-badge">新增外观 A2 <i>·</i> C 原型</span>
+
+    <div class="app-actions">
+      <button class="icon-btn only-desktop" data-act="search" aria-label="搜索" title="搜索" id="searchBtn"></button>
+      <button class="icon-btn only-desktop" data-act="share" aria-label="分享" title="分享" id="shareBtn"></button>
+      <button class="avatar" aria-label="林" title="林">L</button>
+    </div>
+  </header>
+
+  <!-- ======================= 工作台 ======================= -->
+  <main class="workspace">
+
+    <!-- 左：行程时间线（移动端变成 bottom sheet） -->
+    <aside class="rail" id="rail" data-sheet="half" aria-label="行程时间线">
+      <div class="sheet-grip" id="sheetGrip" role="button" tabindex="0" aria-label="拖动调整行程面板高度">
+        <i></i>
+      </div>
+
+      <div class="rail-scroll" id="railScroll">
+        <header class="trip-head">
+          <p class="eyebrow">TRIP / DALI · 2025</p>
+          <h2>带爸妈，<br><em>慢慢走。</em></h2>
+          <p class="trip-sub">大理 5 天 · 10/24–28 · 3 人 · 慢节奏</p>
+          <div class="trip-stats">
+            <span><b>5</b> 天</span>
+            <span><b>15</b> 站</span>
+            <span><b>¥12.8k</b> 预算</span>
+          </div>
+        </header>
+
+        <nav class="day-strip" id="dayStrip" aria-label="切换天数"></nav>
+
+        <section class="day-area" id="dayArea">
+          <header class="day-head" id="dayHead"></header>
+          <div class="timeline" id="timeline"></div>
+
+          <div class="rail-actions">
+            <button class="rail-action" id="addStopBtn"><span aria-hidden="true">＋</span> 加一站</button>
+            <button class="rail-action" id="optimizeBtn"><span aria-hidden="true">↗</span> 优化路线</button>
+          </div>
+
+          <div class="ai-suggest" id="aiSuggest"></div>
+        </section>
+
+        <footer class="rail-foot">
+          <span class="save-dot" aria-hidden="true"></span>
+          自动保存 · v3 · 09:18
+          <span class="rail-foot-right">拖动排序</span>
+        </footer>
+      </div>
+    </aside>
+
+    <!-- 中/右：地图 -->
+    <section class="map-stage" aria-label="行程地图">
+      <div class="mapbox" id="map"></div>
+
+      <div class="map-top" id="mapTop"></div>
+
+      <div class="map-controls" aria-label="地图控制">
+        <button data-map="in" aria-label="放大" title="放大" id="zoomIn"></button>
+        <button data-map="out" aria-label="缩小" title="缩小" id="zoomOut"></button>
+        <button data-map="fit" aria-label="回到今天" title="回到今天" id="fitBtn"></button>
+      </div>
+
+      <div class="map-place" id="placeCard" hidden></div>
+
+      <button class="ask" id="askAi" aria-haspopup="dialog" aria-controls="panel">
+        <span class="ask-icon" id="askIcon" aria-hidden="true"></span>
+        问问 Trace
+      </button>
+    </section>
+
+    <!-- 右：详情 / 对话 inspector -->
+    <aside class="panel" id="panel" aria-hidden="true" aria-label="行程详情与对话">
+      <header class="panel-head">
+        <span class="panel-title" id="panelTitle">详情</span>
+        <button class="icon-btn sm" id="panelClose" aria-label="关闭面板" title="关闭"></button>
+      </header>
+      <div class="panel-tabs" id="panelTabs" role="tablist" aria-label="详情或对话">
+        <button type="button" role="tab" data-tab="detail" aria-selected="true">详情</button>
+        <button type="button" role="tab" data-tab="chat" aria-selected="false">对话</button>
+      </div>
+      <div class="panel-body" id="panelBody"></div>
+    </aside>
+  </main>
+
+  <div class="sheet-scrim" id="sheetScrim" hidden></div>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<script src="../shared/data.js"></script>
+<script src="../shared/icons.js"></script>
+<script src="../shared/map.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
