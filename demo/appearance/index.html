@@ -7,14 +7,14 @@
 <link rel="icon" href="data:,">
 <style>
   :root {
-    --ink: #171C19;
-    --muted: #646B66;
-    --faint: #8C948D;
-    --paper: #F1F2EF;
-    --card: #FAFBF9;
-    --line: rgba(22,28,26,.12);
-    --accent: #0C4F42;
-    --green: #0C4F42;
+    --ink: #1C1C1E;
+    --muted: #6C6C70;
+    --faint: #8E8E93;
+    --paper: #F2F2F7;
+    --card: #FFFFFF;
+    --line: rgba(60,60,67,.18);
+    --accent: #007AFF;
+    --green: #007AFF;
     --serif: "New York", "Iowan Old Style", Palatino, Georgia, "Songti SC", serif;
     --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC", sans-serif;
   }
@@ -31,15 +31,15 @@
   .mode {
     display: flex; flex-direction: column; overflow: hidden;
     border-radius: 18px; background: var(--card); border: 1px solid var(--line);
-    box-shadow: 0 18px 48px rgba(22,28,26,.06);
+    box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 18px 48px rgba(0,0,0,.06);
   }
-  .mode-img { aspect-ratio: 16 / 10; background: #E4EAE6; overflow: hidden; border-bottom: 1px solid var(--line); }
+  .mode-img { aspect-ratio: 16 / 10; background: #E5E5EA; overflow: hidden; border-bottom: 1px solid var(--line); }
   .mode-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .mode-body { padding: 20px 20px 22px; display: flex; flex-direction: column; flex: 1; }
   .mode-kicker { display: flex; align-items: center; gap: 8px; font-size: 9px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
   .pill { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 99px; font-size: 9px; letter-spacing: 0; text-transform: none; font-weight: 700; }
   .pill.frozen { background: #E7EEE9; color: var(--green); }
-  .pill.new { background: #E0EBE6; color: #0C4F42; }
+  .pill.new { background: #E5F1FF; color: #007AFF; }
   h2 { margin: 10px 0 0; font-family: var(--serif); font-size: 28px; font-weight: 500; letter-spacing: -.03em; line-height: 1.08; }
   .mode p { margin: 8px 0 0; font-size: 12px; line-height: 1.65; color: var(--muted); }
   .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
@@ -73,7 +73,7 @@
     <div>
       <p class="eyebrow">Trace Planner / Appearance modes</p>
       <h1>把界面<em>存起来</em>，<br>再长新的。</h1>
-      <p class="lede">初始模式已冻结，成为基线；新增外观只在旁边长，不再覆盖它。A2 是 A 的冷瓷/深绿配色版本，先看再决定。</p>
+      <p class="lede">初始模式已冻结，成为基线；新增外观只在旁边长，不再覆盖它。A3 是 A 的 Apple 风格版本：SF、系统蓝、材质、分组列表和 sheet。</p>
     </div>
     <div class="mode-kicker"><span class="pill frozen">initial-mode</span> 已打 tag</div>
   </header>
@@ -96,23 +96,24 @@
     </article>
 
     <article class="mode">
-      <div class="mode-img"><img src="./a2-1440.png" alt="新增外观 A2：冷瓷/深绿单工作台 C 原型"></div>
+      <div class="mode-img"><img src="./a3-1440.png" alt="新增外观 A3：Apple 风格单工作台 C 原型"></div>
       <div class="mode-body">
-        <div class="mode-kicker"><span class="pill new">C 原型</span> 新增外观 A2</div>
-        <h2>新增外观 A2</h2>
-        <p>A 的结构不变，只换配色：冷瓷底、石墨字、深绿主色、墨蓝辅色，去掉米黄和陶土红。A 暖色原版保留，可对照。</p>
-        <div class="tags"><span class="tag">冷瓷 / 深绿</span><span class="tag">单工作台</span><span class="tag">详情 / AI inspector</span></div>
+        <div class="mode-kicker"><span class="pill new">C 原型</span> 新增外观 A3</div>
+        <h2>新增外观 A3</h2>
+        <p>同一套单工作台，完整套 Apple 语言：SF 字体、系统蓝、材质顶栏、分组列表、分段控件、右侧 Glass inspector、移动端多档 sheet。A2/A 旧配色保留可对照。</p>
+        <div class="tags"><span class="tag">SF / 系统蓝</span><span class="tag">分组列表</span><span class="tag">Glass / sheet</span></div>
         <div class="actions">
-          <a class="btn green" href="../appearance-a2/index.html" target="_blank" rel="noopener">打开 A2 原型 ↗</a>
-          <a class="btn" href="../appearance-a/index.html" target="_blank" rel="noopener">看暖色 A</a>
-          <a class="btn" href="./a2-390.png" target="_blank" rel="noopener">手机截图</a>
+          <a class="btn green" href="../appearance-a3/index.html" target="_blank" rel="noopener">打开 A3 原型 ↗</a>
+          <a class="btn" href="./a3-390.png" target="_blank" rel="noopener">手机截图</a>
+          <a class="btn" href="../appearance-a2/index.html" target="_blank" rel="noopener">看 A2</a>
+          <a class="btn" href="../appearance-a/index.html" target="_blank" rel="noopener">看 A</a>
         </div>
       </div>
     </article>
   </section>
 
   <div class="note">
-    <b>这不是真实 app。</b> 新增外观 A2 只存在于 <code>demo/appearance-a2/</code>；A 暖色版在 <code>demo/appearance-a/</code>；真实 app 仍是初始模式，没有改一行。C 原型里的「问问 Trace」是脚本回复，用来演示 inspector 怎么承接对话；数据仍是 demo 的大理 5 天。
+    <b>这不是真实 app。</b> 新增外观 A3 只存在于 <code>demo/appearance-a3/</code>；A2/A 旧配色在 <code>demo/appearance-a2/</code>、<code>demo/appearance-a/</code>；真实 app 仍是初始模式，没有改一行。C 原型里的「问问 Trace」是脚本回复，用来演示 inspector 怎么承接对话；数据仍是 demo 的大理 5 天。
   </div>
 
   <section class="why" aria-label="为什么是 A">
@@ -131,7 +132,7 @@
   </section>
 
   <footer>
-    <span>初始模式：tag <code>initial-mode</code> · A2：冷瓷 / 深绿 · 只冻结 frontend</span>
+    <span>初始模式：tag <code>initial-mode</code> · A3：Apple 风格 · 只冻结 frontend</span>
     <span>C 原型：横屏看桌面，缩到 390 看手机 sheet</span>
   </footer>
 </div>
