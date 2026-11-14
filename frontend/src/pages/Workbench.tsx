@@ -10,6 +10,7 @@ import { Topbar } from '../components/Topbar'
 import { DirectoryRail } from '../components/DirectoryRail'
 import { ChatDrawer } from '../components/ChatDrawer'
 import { ChatDayStrip } from '../components/ChatDayStrip'
+import { AppleWorkspace } from '../components/AppleWorkspace'
 import { ChatPane } from '../components/ChatPane'
 import { TripPanel } from '../components/TripPanel'
 import { MapPane } from '../components/MapPane'
@@ -50,6 +51,7 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
   const panelCollapsed = useUiStore(s => s.panelCollapsed)
   const viewMode = useUiStore(s => s.viewMode)
   const setViewMode = useUiStore(s => s.setViewMode)
+  const appearance = useUiStore(s => s.appearance)
   const setPanelCollapsed = useUiStore(s => s.setPanelCollapsed)
   const activeDay = useUiStore(s => s.activeDay)
   const selectStop = useUiStore(s => s.selectStop)
@@ -811,6 +813,31 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
       </div>
     </aside>
   ) : null
+
+  if (appearance === 'apple') {
+    return (
+      <div className="workbench apple-appearance">
+        <Topbar readonly={readonly} onExport={onExport} onMobileMenu={() => setMobileMenu(v => !v)} menuButtonRef={mobileMenuBtnRef} />
+        <AppleWorkspace
+          readonly={readonly}
+          mobile={mobile}
+          chat={chat}
+          mapRef={mapRef}
+          onEditStop={onEditStop}
+          onEditActivity={onEditActivity}
+          onConfirmDay={onConfirmDay}
+          onOpenConflicts={() => openDrawer('conflict')}
+        />
+        <Drawers onJump={onJumpConflict} onConflictChoice={onConflictChoice} />
+        <PlaceCardHost />
+        <ItineraryDrawer />
+        <ImportDialog />
+        <GuideLinksDialog onSend={text => sendText(text)} />
+        <ThreadPanel />
+        {mobileMenuNode}
+      </div>
+    )
+  }
 
   if (showChatOnly) {
     return (

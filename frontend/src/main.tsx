@@ -14,6 +14,7 @@ import './styles/mobile.css'
 import './styles/mindtrip.css'
 import './styles/plan-mode.css'
 import './styles/apple.css'
+import './styles/apple-appearance.css'
 
 // 先标出宿主（web / app / 微信浏览器 / 小程序 web-view），避免移动端样式闪一下
 applyPlatformChrome()

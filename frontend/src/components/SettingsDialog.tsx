@@ -52,6 +52,8 @@ function normalizeSettings(raw: RuntimeSettings): RuntimeSettings {
 export function SettingsDialog() {
   const open = useUiStore(s => s.settingsOpen)
   const close = useUiStore(s => s.closeSettings)
+  const appearance = useUiStore(s => s.appearance)
+  const setAppearance = useUiStore(s => s.setAppearance)
   const config = useAppStore(s => s.config)
   const refreshConfig = useAppStore(s => s.refreshConfig)
   const [settings, setSettings] = useState<RuntimeSettings | null>(null)
@@ -234,6 +236,31 @@ export function SettingsDialog() {
 
         {!loading && settings && (
           <div className="settings-body">
+            <section className="settings-section appearance-section">
+              <h3>外观模式</h3>
+              <p className="appearance-hint">初始模式已冻结；Apple 模式是新增的单工作台外观，随时可以切回。</p>
+              <div className="appearance-picker" role="group" aria-label="外观模式">
+                <button
+                  type="button"
+                  className={appearance === 'initial' ? 'active' : ''}
+                  aria-pressed={appearance === 'initial'}
+                  onClick={() => setAppearance('initial')}
+                >
+                  <b>初始模式</b>
+                  <span>三模式 · 冻结版</span>
+                </button>
+                <button
+                  type="button"
+                  className={appearance === 'apple' ? 'active' : ''}
+                  aria-pressed={appearance === 'apple'}
+                  onClick={() => setAppearance('apple')}
+                >
+                  <b>Apple 模式</b>
+                  <span>A3 · 单工作台</span>
+                </button>
+              </div>
+            </section>
+
             <div className={`settings-mode ${isReal ? 'real' : 'demo'}`}>
               <span className="mode-dot" />
               <div>

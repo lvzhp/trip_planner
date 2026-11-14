@@ -104,6 +104,8 @@ interface UiState {
   // ---- 三模式 ----
   /** 顶部切换栏：对话 / 行程书 / 地图 */
   viewMode: 'both' | 'chat' | 'map'
+  /** 外观模式：初始（冻结）/ Apple A3（单工作台） */
+  appearance: 'initial' | 'apple'
   /** 本轮高亮集合（§3）：来自最新 assistant turn 的 place segments，不进 trip */
   highlight: HighlightState
   /** 候选点层（§4）：临时数据，加入行程前不落库 */
@@ -160,6 +162,7 @@ interface UiState {
   toggleBooking: (id: string) => void
   resetBooking: () => void
   setViewMode: (mode: 'both' | 'chat' | 'map') => void
+  setAppearance: (mode: 'initial' | 'apple') => void
   setHighlight: (turnId: string | null, poiIds: string[]) => void
   clearHighlight: () => void
   setHighlightFocus: (index: number) => void
@@ -222,6 +225,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   mobileTab: 'cards',
   bookingDone: read<string[]>('bookingDone', []),
   viewMode: 'both',
+  appearance: read<'initial' | 'apple'>('appearance', 'initial'),
   highlight: { turnId: null, poiIds: [], focusedIndex: -1, autoFit: true },
   candidates: [],
   keepPreviousCandidates: read('keepPreviousCandidates', false),
@@ -376,6 +380,10 @@ export const useUiStore = create<UiState>((set, get) => ({
   },
   setViewMode: mode => {
     set({ viewMode: mode })
+  },
+  setAppearance: mode => {
+    write('appearance', mode)
+    set({ appearance: mode })
   },
   setHighlight: (turnId, poiIds) =>
     set({
