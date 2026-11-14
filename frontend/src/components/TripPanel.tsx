@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Conflict, Day, DayDerived, Stop } from '../types'
+import type { Conflict, Day, DayDerived, SpotCandidate, Stop } from '../types'
 import { useTripStore } from '../stores/tripStore'
 import { useUiStore } from '../stores/uiStore'
 import { conflictTypeLabel, Icon } from '../lib/icons'
@@ -8,6 +8,8 @@ import { ActivityCard } from './ActivityCard'
 import { DistanceRow } from './DistanceRow'
 import { hapticTap } from '../platform/shell'
 import { StopDetail } from './StopDetail'
+import { onTabListKeyDown } from '../lib/a11y'
+import { prefersReducedMotion } from '../lib/useMediaQuery'
 
 interface Props {
   mobile: boolean
@@ -20,6 +22,8 @@ interface Props {
   onConflictChoice: (conflict: Conflict, optionLabel: string) => void
   onOpenConflicts: () => void
   pendingDay?: number | null
+  /** 桌面「行程书」模式：静态文档列，不再是地图上的浮层 */
+  docMode?: boolean
 }
 
 export function TripPanel({
@@ -32,6 +36,7 @@ export function TripPanel({
   onConflictChoice,
   onOpenConflicts,
   pendingDay,
+  docMode = false,
 }: Props) {
   const trip = useTripStore(s => s.trip)
   const derived = useTripStore(s => s.derived)
@@ -49,6 +54,7 @@ export function TripPanel({
   const detailStopId = useUiStore(s => s.detailStopId)
   const closeStopDetail = useUiStore(s => s.closeStopDetail)
   const addContextTag = useUiStore(s => s.addContextTag)
+  const setPanelCollapsed = useUiStore(s => s.setPanelCollapsed)
   const focusComposer = useUiStore(s => s.focusComposer)
   const setComposerPlaceholder = useUiStore(s => s.setComposerPlaceholder)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -122,7 +128,7 @@ export function TripPanel({
         : `.act-card[data-stop-id="${CSS.escape(selectedStopId || '')}"]`
       const card = host.querySelector<HTMLElement>(selector)
       if (!card) return
-      card.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      card.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' })
       card.classList.remove('flash-highlight')
       void card.offsetWidth
       card.classList.add('flash-highlight')
@@ -133,7 +139,7 @@ export function TripPanel({
   }, [selectedNonce])
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
+    scrollRef.current?.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   }, [activeDay])
 
   if (!trip) {
@@ -151,22 +157,24 @@ export function TripPanel({
     setActiveDay(dayIndex)
   }
 
-  const sheetClass = mobile
-    ? mobileSheet === 0
-      ? ' collapsed'
-      : mobileSheet === 1
-        ? ' half'
-        : ' full'
-    : panelCollapsed
-      ? ' collapsed'
-      : ''
+  const sheetClass = docMode
+    ? ' doc'
+    : mobile
+      ? mobileSheet === 0
+        ? ' collapsed'
+        : mobileSheet === 1
+          ? ' half'
+          : ' full'
+      : panelCollapsed
+        ? ' collapsed'
+        : ''
 
   // ---- 详情模式（docs/07 §5）：面板只有 list / detail 两个模式 ----
   if (detailStopId) {
     const found = findStopInTrip(trip, detailStopId)
     if (found) {
       return (
-        <aside className={`trip-panel${sheetClass}`} id="trip-panel" aria-label="地点详情">
+        <aside className={`trip-panel${sheetClass}`} id="trip-panel" aria-label={docMode ? '行程书详情' : '地点详情'}>
           <StopDetail
             stop={found.stop}
             day={found.day}
@@ -188,29 +196,65 @@ export function TripPanel({
     <aside
       className={`trip-panel${sheetClass}${sheetDrag !== 0 ? ' dragging' : ''}`}
       id="trip-panel"
-      aria-label="行程卡片面板"
-      style={sheetDragStyle}
+      aria-label={docMode ? '行程书正文' : '行程卡片面板'}
+      style={docMode ? undefined : sheetDragStyle}
     >
-      <div
-        className="sheet-handle"
-        id="sheet-handle"
-        role="button"
-        tabIndex={0}
-        aria-label="拖动或点击调整行程面板高度"
-        onPointerDown={onSheetPointerDown}
-        onClick={onSheetClick}
-      >
-        <span className="handle-bar" />
-        <span className="handle-summary">
-          <strong>Day {day?.dayIndex || 1}</strong> · {day?.theme || '暂无安排'} · {day?.stops.length || 0} 站 · v{trip.version}
-        </span>
-      </div>
+      {!docMode && (
+        <button
+          className="tp-collapse"
+          type="button"
+          aria-label="收起行程卡片"
+          title="收起行程卡片（点击地图标记可再打开）"
+          onClick={() => setPanelCollapsed(true)}
+        >
+          <Icon name="chevronRight" />
+        </button>
+      )}
+      {!docMode && (
+        <div
+          className="sheet-handle"
+          id="sheet-handle"
+          role="button"
+          tabIndex={0}
+          aria-label="拖动或点击调整行程面板高度"
+          onPointerDown={onSheetPointerDown}
+          onClick={onSheetClick}
+          onKeyDown={event => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              onSheetClick()
+            }
+          }}
+        >
+          <span className="handle-bar" />
+          <span className="handle-summary">
+            <strong>Day {day?.dayIndex || 1}</strong> · {day?.theme || '暂无安排'} · {day?.stops.length || 0} 站 · v{trip.version}
+          </span>
+        </div>
+      )}
       <>
-          <div className="day-tabs" role="tablist" aria-label="按天切换" style={{ display: trip.days.length ? undefined : 'none' }}>
+          {!docMode && (
+          <div
+            className="day-tabs"
+            role="tablist"
+            aria-label="按天切换"
+            style={{ display: trip.days.length ? undefined : 'none' }}
+            onKeyDown={event =>
+              onTabListKeyDown(event, index => {
+                if (index === 0) {
+                  setMapDay('all')
+                  return
+                }
+                const target = trip.days[index - 1]
+                if (target) switchDay(target.dayIndex)
+              })
+            }
+          >
             <button
               type="button"
               role="tab"
               aria-selected={mapDay === 'all'}
+              tabIndex={mapDay === 'all' ? 0 : -1}
               className={`day-tab all-tab${mapDay === 'all' ? ' active' : ''}`}
               onClick={() => setMapDay('all')}
             >
@@ -225,6 +269,7 @@ export function TripPanel({
                 <button
                   key={d.dayIndex}
                   type="button"
+                  tabIndex={mapDay === d.dayIndex ? 0 : -1}
                   className={`day-tab${mapDay === d.dayIndex ? ' active' : ''}`}
                   style={{ ['--day-color' as string]: `var(--day-${((d.dayIndex - 1) % 12) + 1})` } as React.CSSProperties}
                   onClick={() => switchDay(d.dayIndex)}
@@ -238,15 +283,10 @@ export function TripPanel({
               )
             })}
           </div>
+          )}
           <div className="panel-scroll" id="panel-scroll" ref={scrollRef}>
-            {!trip.days.length && (
-              <div className="panel-empty panel-empty-planning">
-                <span className="spinner" />
-                <strong>正在检索地点并生成行程…</strong>
-                <span>工具调用在左侧时间线可见。地图与面板保持可交互，不会用整页遮罩挡住进度。</span>
-                <div className="panel-skeleton-lines"><i /><i /><i /><i /></div>
-              </div>
-            )}
+            <PanelConfirmBar onStartChat={onStartChat} />
+            {!trip.days.length && <SpotStagePanel />}
             {day && (
               <>
                 <div className="day-head" style={{ ['--day-color' as string]: `var(--day-${((day.dayIndex - 1) % 12) + 1})` } as React.CSSProperties}>
@@ -256,6 +296,13 @@ export function TripPanel({
                       Day {day.dayIndex} · {day.theme}
                     </span>
                     <span className="dh-date">{fmtDate(day.date)}</span>
+                    <span className={`dh-status ${day.status || 'confirmed'}`}>
+                      {(day.status || 'confirmed') === 'confirmed'
+                        ? '已确认 ✓'
+                        : (day.status || 'confirmed') === 'proposed'
+                          ? '待确认'
+                          : '待细化'}
+                    </span>
                     {!readonly && (
                       <button
                         className="dh-edit-rhythm"
@@ -301,8 +348,16 @@ export function TripPanel({
                       <div
                         className={`conflict-item severity-${c.severity}`}
                         key={c.id || c.message}
+                        role="button"
+                        tabIndex={0}
                         style={{ cursor: 'pointer' }}
                         onClick={onOpenConflicts}
+                        onKeyDown={event => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault()
+                            onOpenConflicts()
+                          }
+                        }}
                       >
                         <div className="ci-head">
                           <span className="ci-type">
@@ -488,4 +543,120 @@ function findStopInTrip(trip: NonNullable<ReturnType<typeof useTripStore.getStat
     for (const stop of day.stops) if (stop.stopId === stopId) return { day, stop }
   }
   return null
+}
+
+
+/** 上拉面板顶部的紧凑版当天行程卡（04 §8）：地图半屏态就能确认，不用进对话页。 */
+function PanelConfirmBar({ onStartChat }: { onStartChat?: () => void }) {
+  const trip = useTripStore(s => s.trip)
+  const readonly = useTripStore(s => s.readonly)
+  const confirmDay = useTripStore(s => s.confirmDay)
+  const confirming = useTripStore(s => s.confirmingDay)
+  const pending = (trip?.days || []).find(d => (d.status || 'confirmed') === 'proposed')
+  if (!trip || !pending || readonly) return null
+  const remaining = (trip.days || []).filter(d => (d.status || 'confirmed') !== 'confirmed').length
+  return (
+    <div className="panel-confirm-bar">
+      <div className="pcb-main">
+        <span className="pcb-day">Day {pending.dayIndex} 待确认</span>
+        <span className="pcb-theme">{pending.theme || '当天草案'}</span>
+      </div>
+      <div className="pcb-actions">
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          disabled={!!confirming[pending.dayIndex]}
+          onClick={() => void confirmDay(pending.dayIndex, true)}
+        >
+          {confirming[pending.dayIndex] ? <span className="spinner spinner-sm" /> : <Icon name="check" />}
+          {remaining <= 1 ? '确定，完成规划' : '确定，继续下一天'}
+        </button>
+        <button type="button" className="btn btn-sm" onClick={() => onStartChat?.()}>
+          继续修改
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * S1.5 景点确认（progressive-plan 06）：还没有任何一天时，卡片面板显示候选清单、
+ * 勾选状态与锁定状态，和对话里的多选卡是同一份 Trip 数据。
+ */
+function SpotStagePanel() {
+  const trip = useTripStore(s => s.trip)
+  const candidates = trip?.spotCandidates || []
+  const selectedIds = trip?.spotSelection?.selectedIds || []
+  const requirements = trip?.spotSelection?.requirements || []
+  const locked = !!trip?.spotsConfirmed
+
+  if (!candidates.length) {
+    return (
+      <div className="panel-empty panel-empty-planning">
+        <span className="spinner" />
+        <strong>正在检索地点并生成行程…</strong>
+        <span>工具调用在左侧时间线可见。地图与面板保持可交互，不会用整页遮罩挡住进度。</span>
+        <div className="panel-skeleton-lines"><i /><i /><i /><i /></div>
+      </div>
+    )
+  }
+
+  const groups = new Map<string, SpotCandidate[]>()
+  for (const candidate of candidates) {
+    const key = candidate.region || '其他'
+    const bucket = groups.get(key) || []
+    bucket.push(candidate)
+    groups.set(key, bucket)
+  }
+  const selectedCount = candidates.filter(candidate =>
+    selectedIds.includes(candidate.candidateId),
+  ).length
+
+  return (
+    <div className="panel-spot-stage">
+      <div className="pss-head">
+        <div className="pss-title">
+          <span className="pss-kicker">S1.5 · 景点确认</span>
+          <strong>{locked ? '景点清单已锁定' : `已选 ${selectedCount} / ${candidates.length}`}</strong>
+        </div>
+        <span className={`pss-badge${locked ? ' locked' : ''}`}>
+          {locked ? '已锁定 ✓' : '等待确认'}
+        </span>
+      </div>
+      <p className="pss-hint">
+        {locked
+          ? '接下来会给 2–3 条路线方案。要改清单，在对话里说一声。'
+          : '在对话卡片里勾选景点，也可补充候选外的地点或特殊要求。锁定清单后才会进入路线与逐天规划。'}
+      </p>
+      <div className="pss-groups">
+        {[...groups.entries()].map(([region, items]) => (
+          <div className="pss-group" key={region}>
+            <div className="pss-group-title">{region}</div>
+            {items.map(candidate => {
+              const on = selectedIds.includes(candidate.candidateId)
+              return (
+                <div className={`pss-row${on ? ' on' : ''}`} key={candidate.candidateId}>
+                  <span className="pss-dot">{on ? '✓' : ''}</span>
+                  <span className="pss-name">
+                    {candidate.name}
+                    {candidate.origin === 'user' && <em className="pss-tag">你补充</em>}
+                  </span>
+                  <span className="pss-meta">
+                    {candidate.suggestedHours ? `${candidate.suggestedHours}h` : ''}
+                    {candidate.needsVerification ? ' · 待定位' : ''}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        ))}
+      </div>
+      {requirements.length > 0 && (
+        <div className="pss-req">
+          <strong>补充要求</strong>
+          <span>{requirements.slice(-3).join('；')}</span>
+        </div>
+      )}
+    </div>
+  )
 }

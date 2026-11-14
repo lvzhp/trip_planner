@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { runtime } from '../platform/runtime'
 import { useTripStore } from '../stores/tripStore'
 import { useUiStore } from '../stores/uiStore'
@@ -14,6 +15,17 @@ export function ShareGuide() {
   const open = useUiStore(s => s.shareGuideOpen)
   const close = useUiStore(s => s.closeShareGuide)
   const trip = useTripStore(s => s.trip)
+
+  // Esc 关闭（与其它弹层一致；审计 MEDIUM）
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, close])
+
   if (!open) return null
 
   const url = trip ? runtime.shareUrl(`/s/${trip.tripId}`) : ''

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import type { TripSummary } from '../types'
 import { Icon } from '../lib/icons'
+import { onTabListKeyDown } from '../lib/a11y'
 import '../styles/preview.css'
 
 type Mode = 'app' | 'miniprogram' | 'web'
@@ -79,13 +80,19 @@ export function Preview() {
       </header>
 
       <section className="preview-toolbar" aria-label="选择宿主">
-        <div className="preview-modes" role="tablist">
+        <div
+          className="preview-modes"
+          role="tablist"
+          aria-label="预览宿主"
+          onKeyDown={event => onTabListKeyDown(event, index => setMode(MODES[index].id))}
+        >
           {MODES.map(item => (
             <button
               key={item.id}
               type="button"
               role="tab"
               aria-selected={mode === item.id}
+              tabIndex={mode === item.id ? 0 : -1}
               className={mode === item.id ? 'active' : ''}
               onClick={() => setMode(item.id)}
             >

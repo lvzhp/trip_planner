@@ -82,6 +82,8 @@ interface UiState {
   composerContext: ContextTag[]
   composerPlaceholder: string
   composerFocusNonce: number
+  /** 「粘贴正文」模式：攻略抓取失败后把 Composer 切成多行大输入框（04 §7） */
+  pasteMode: boolean
   model: ModelSelection & { name?: string; providerName?: string }
   modelExplicit: boolean
   drawer: DrawerKind
@@ -99,10 +101,9 @@ interface UiState {
   mobileSheet: 0 | 1 | 2
   mobileTab: 'cards' | 'chat'
   bookingDone: string[]
-  // ---- 地图优先层（docs/research/mindtrip/06）----
-  /** 对话折叠：地图必须 ≥65%，对话可折叠成一条窄栏 */
-  chatCollapsed: boolean
-  chatWidth: number
+  // ---- 三模式 ----
+  /** 顶部切换栏：对话 / 行程书 / 地图 */
+  viewMode: 'both' | 'chat' | 'map'
   /** 本轮高亮集合（§3）：来自最新 assistant turn 的 place segments，不进 trip */
   highlight: HighlightState
   /** 候选点层（§4）：临时数据，加入行程前不落库 */
@@ -121,6 +122,8 @@ interface UiState {
   itineraryOpen: boolean
   itineraryWidth: number
   importOpen: boolean
+  /** 「参考攻略」链接卡：收集用户发来的小红书/网页链接 */
+  guideLinksOpen: boolean
   threadsOpen: boolean
   setTheme: (theme: 'light' | 'dark') => void
   toggleTheme: () => void
@@ -138,6 +141,7 @@ interface UiState {
   removeContextTag: (index: number) => void
   clearContextTags: () => void
   setComposerPlaceholder: (text: string) => void
+  setPasteMode: (on: boolean) => void
   focusComposer: () => void
   setModel: (model: ModelSelection & { name?: string; providerName?: string }, explicit?: boolean) => void
   openDrawer: (drawer: DrawerKind) => void
@@ -155,10 +159,7 @@ interface UiState {
   setMobileTab: (tab: 'cards' | 'chat') => void
   toggleBooking: (id: string) => void
   resetBooking: () => void
-  // ---- 地图优先层 actions ----
-  toggleChat: () => void
-  setChatCollapsed: (collapsed: boolean) => void
-  setChatWidth: (width: number) => void
+  setViewMode: (mode: 'both' | 'chat' | 'map') => void
   setHighlight: (turnId: string | null, poiIds: string[]) => void
   clearHighlight: () => void
   setHighlightFocus: (index: number) => void
@@ -180,6 +181,8 @@ interface UiState {
   setItineraryWidth: (width: number) => void
   openImport: () => void
   closeImport: () => void
+  openGuideLinks: () => void
+  closeGuideLinks: () => void
   openThreads: () => void
   closeThreads: () => void
   /** 子 Agent 独立视图：非 null 时对话区整体切换成该子 Agent 的运行详情 */
@@ -199,10 +202,11 @@ export const useUiStore = create<UiState>((set, get) => ({
   mapDay: 1,
   pendingPrompt: null,
   pendingPromptTripId: null,
-  panelCollapsed: false,
+  panelCollapsed: read('panelCollapsed', (typeof window !== 'undefined' && window.innerWidth >= 1280) ? false : true),
   composerContext: [],
   composerPlaceholder: '对整个行程说话，或用「改这里」定位到某个节点…',
   composerFocusNonce: 0,
+  pasteMode: false,
   model: read('model', { provider: 'mock', model: 'trace-mock-v1', name: 'Trace Mock Planner', providerName: 'Mock' }),
   modelExplicit: read('modelExplicit', false),
   drawer: null,
@@ -217,8 +221,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   mobileSheet: 1,
   mobileTab: 'cards',
   bookingDone: read<string[]>('bookingDone', []),
-  chatCollapsed: read('chatCollapsed', false),
-  chatWidth: read('chatWidth', 360),
+  viewMode: 'both',
   highlight: { turnId: null, poiIds: [], focusedIndex: -1, autoFit: true },
   candidates: [],
   keepPreviousCandidates: read('keepPreviousCandidates', false),
@@ -233,6 +236,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   itineraryOpen: false,
   itineraryWidth: read('itineraryWidth', 440),
   importOpen: false,
+  guideLinksOpen: false,
   threadsOpen: false,
 
   setTheme: theme => {
@@ -283,8 +287,16 @@ export const useUiStore = create<UiState>((set, get) => ({
     set({ pendingPrompt: null, pendingPromptTripId: null })
     return pendingPrompt
   },
-  setPanelCollapsed: collapsed => set({ panelCollapsed: collapsed }),
-  togglePanel: () => set(state => ({ panelCollapsed: !state.panelCollapsed })),
+  setPanelCollapsed: collapsed => {
+    write('panelCollapsed', collapsed)
+    set({ panelCollapsed: collapsed })
+  },
+  togglePanel: () =>
+    set(state => {
+      const next = !state.panelCollapsed
+      write('panelCollapsed', next)
+      return { panelCollapsed: next }
+    }),
   addContextTag: tag =>
     set(state => {
       const exists = state.composerContext.some(
@@ -300,6 +312,13 @@ export const useUiStore = create<UiState>((set, get) => ({
     set(state => ({ composerContext: state.composerContext.filter((_, i) => i !== index) })),
   clearContextTags: () => set({ composerContext: [] }),
   setComposerPlaceholder: text => set({ composerPlaceholder: text }),
+  setPasteMode: on =>
+    set({
+      pasteMode: on,
+      composerPlaceholder: on
+        ? '把攻略正文粘贴到这里（分块入库，clue 级证据）'
+        : '对整个行程说话，或用「改这里」定位到某个节点…',
+    }),
   focusComposer: () => set(state => ({ composerFocusNonce: state.composerFocusNonce + 1 })),
   setModel: (model, explicit = true) => {
     write('model', model)
@@ -323,6 +342,7 @@ export const useUiStore = create<UiState>((set, get) => ({
         activeDay: opts.dayIndex ?? state.activeDay,
         selectedStopId: stopId,
         selectedActivityId: opts.activityId ?? null,
+        // 详情是「面板里的内容」，不能因为打开它就收起面板
         panelCollapsed: false,
         mobileTab: 'cards',
         // 移动端自动升 full：详情底部有输入框，键盘弹起后 half 档物理上不可用
@@ -354,19 +374,8 @@ export const useUiStore = create<UiState>((set, get) => ({
     write('bookingDone', [])
     set({ bookingDone: [] })
   },
-  toggleChat: () => set(state => {
-    write('chatCollapsed', !state.chatCollapsed)
-    return { chatCollapsed: !state.chatCollapsed }
-  }),
-  setChatCollapsed: collapsed => {
-    write('chatCollapsed', collapsed)
-    set({ chatCollapsed: collapsed })
-  },
-  setChatWidth: width => {
-    // 对话 320–380px：再宽就会永久挤占地图（§0.2 不变量 1）
-    const clamped = Math.min(380, Math.max(320, Math.round(width)))
-    write('chatWidth', clamped)
-    set({ chatWidth: clamped })
+  setViewMode: mode => {
+    set({ viewMode: mode })
   },
   setHighlight: (turnId, poiIds) =>
     set({
@@ -426,16 +435,19 @@ export const useUiStore = create<UiState>((set, get) => ({
   closePlace: () => set({ placeCard: null }),
   setLegInfo: leg => set({ legInfo: leg }),
   noteUserPan: () => set({ lastUserPanAt: Date.now() }),
-  openItinerary: () => set({ itineraryOpen: true, importOpen: false }),
+  openItinerary: () => set({ itineraryOpen: true, importOpen: false, guideLinksOpen: false }),
   closeItinerary: () => set({ itineraryOpen: false }),
   setItineraryWidth: width => {
     const clamped = Math.min(560, Math.max(360, Math.round(width)))
     write('itineraryWidth', clamped)
     set({ itineraryWidth: clamped })
   },
-  openImport: () => set({ importOpen: true, itineraryOpen: false }),
+  openImport: () => set({ importOpen: true, itineraryOpen: false, guideLinksOpen: false }),
   closeImport: () => set({ importOpen: false }),
-  openThreads: () => set({ threadsOpen: true, itineraryOpen: false, importOpen: false }),
+  openGuideLinks: () =>
+    set({ guideLinksOpen: true, importOpen: false, itineraryOpen: false, threadsOpen: false }),
+  closeGuideLinks: () => set({ guideLinksOpen: false }),
+  openThreads: () => set({ threadsOpen: true, itineraryOpen: false, importOpen: false, guideLinksOpen: false }),
   closeThreads: () => set({ threadsOpen: false }),
   activeSubagentId: null,
   openSubagent: key => set({ activeSubagentId: key }),

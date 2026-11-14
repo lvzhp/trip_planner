@@ -6,9 +6,11 @@ MapController contract as the AMap and SVG adapters.
 */
 
 import L from 'leaflet'
-import type { CandidatePlace, DiffEntry, FlightDetail, MapLayers, RouteLeg, SavedPlace, Stop, Trip } from '../types'
+import type {
+  DayStatus, CandidatePlace, DiffEntry, FlightDetail, MapLayers, RouteLeg, SavedPlace, Stop, Trip } from '../types'
 import type { MapController } from './controller'
 import { shortName, timeDiff } from '../lib/format'
+import { prefersReducedMotion } from '../lib/useMediaQuery'
 import { placeIcon } from '../lib/placeMeta'
 import { clusterCandidates, firstLocated } from './layers/candidates'
 import { legLabel } from './layers/routeLabel'
@@ -37,6 +39,7 @@ const WAYPOINT_COORDS: Record<string, [number, number]> = {
 
 interface MapStop extends Stop {
   dayIndex: number
+  dayStatus?: DayStatus
 }
 
 interface Options {
@@ -68,6 +71,7 @@ export class LeafletCanvas implements MapController {
   private routePolyline = new Map<string, [number, number][]>()
   private routeLegsById = new Map<string, RouteLeg>()
   private highlightIds: Set<string> = new Set()
+  private dayStatus = new Map<number, DayStatus>()
   private layers: MapLayers = { trip: true, nearby: true, saved: false }
 
   constructor(container: HTMLElement, options: Options = {}) {
@@ -118,8 +122,12 @@ export class LeafletCanvas implements MapController {
   setTrip(trip: Trip) {
     this._clearAll()
     this.stops = []
+    this.dayStatus.clear()
     for (const day of trip.days) {
-      for (const stop of day.stops) this.stops.push({ ...stop, dayIndex: day.dayIndex })
+      this.dayStatus.set(day.dayIndex, day.status || 'confirmed')
+      for (const stop of day.stops) {
+        this.stops.push({ ...stop, dayIndex: day.dayIndex, dayStatus: day.status || 'confirmed' })
+      }
     }
     for (const stop of this.stops) this._renderMarker(stop)
     for (const dayIndex of new Set(this.stops.map(s => s.dayIndex))) this._renderDayRoutes(dayIndex)
@@ -144,7 +152,8 @@ export class LeafletCanvas implements MapController {
   private _markerHtml(stop: MapStop): string {
     const color = DAY_COLORS[((stop.dayIndex - 1) % 12) + 1]
     const diff = this.diffTags.get(stop.stopId)
-    return `<div class="tp-leaflet-pin${this.selectedStop === stop.stopId ? ' selected' : ''}" style="--day-color:${color}">
+    const status = stop.dayStatus || this.dayStatus.get(stop.dayIndex) || 'confirmed'
+    return `<div class="tp-leaflet-pin status-${status}${this.selectedStop === stop.stopId ? ' selected' : ''}" style="--day-color:${color}">
       <span class="tp-pin-num">${stop.seq}</span>
       <span class="tp-pin-name">${escapeHtml(shortName(stop.poi.name))}</span>
       ${diff ? `<span class="tp-pin-diff">${escapeHtml(diff)}</span>` : ''}
@@ -210,7 +219,7 @@ export class LeafletCanvas implements MapController {
     }
   }
 
-  private _routeStyle(mode: string, dim = false): L.PolylineOptions {
+  private _routeStyle(mode: string, dim = false, status: DayStatus = 'confirmed'): L.PolylineOptions {
     const styles: Record<string, { color: string; dashArray?: string; weight: number }> = {
       city: { color: '#64748b', weight: 2 },
       flight: { color: '#6366f1', dashArray: '9 7', weight: 2.5 },
@@ -218,11 +227,18 @@ export class LeafletCanvas implements MapController {
       self_drive: { color: '#1d6f5c', dashArray: '10 4 2 4', weight: 2.5 },
     }
     const s = styles[mode] || styles.city
+    // 状态叠加在交通方式之上：不占用 dashArray 的「交通方式」语义（04 §1）
+    const statusStyle =
+      status === 'proposed'
+        ? { color: '#d97706', dashArray: '8 6', opacity: 0.9 }
+        : status === 'skeleton'
+          ? { color: '#94a3b8', dashArray: '3 7', opacity: 0.7 }
+          : null
     return {
-      color: s.color,
+      color: statusStyle ? statusStyle.color : s.color,
       weight: s.weight,
-      dashArray: s.dashArray,
-      opacity: dim ? 0.22 : 0.95,
+      dashArray: statusStyle ? statusStyle.dashArray : s.dashArray,
+      opacity: statusStyle ? statusStyle.opacity : dim ? 0.22 : 0.95,
       lineCap: 'round',
       lineJoin: 'round',
     }
@@ -230,6 +246,7 @@ export class LeafletCanvas implements MapController {
 
   private _routeBetween(a: MapStop, b: MapStop, dayIndex: number): L.Layer[] {
     if (a.poi.lng == null || a.poi.lat == null || b.poi.lng == null || b.poi.lat == null) return []
+    const status = this.dayStatus.get(dayIndex) || 'confirmed'
     const first = b.activities[0]
     let mode = 'city'
     let meta: any = null
@@ -269,13 +286,19 @@ export class LeafletCanvas implements MapController {
       const roadMode = meta?.mode === 'walk' ? 'walk' : meta?.mode === 'transit' ? 'transit' : 'drive'
       const color = roadMode === 'drive' ? '#1D6F5C' : '#2563EB'
       const dashArray = roadMode === 'walk' ? '4 6' : roadMode === 'transit' ? '10 6' : undefined
+      const statusStyle =
+        status === 'proposed'
+          ? { color: '#d97706', dashArray: '8 6', opacity: 0.95 }
+          : status === 'skeleton'
+            ? { color: '#94a3b8', dashArray: '3 7', opacity: 0.8 }
+            : null
       const line = L.polyline(latlngs, {
-        color,
+        color: statusStyle ? statusStyle.color : color,
         weight: 5,
-        opacity: 0.96,
+        opacity: statusStyle ? statusStyle.opacity : 0.96,
         lineCap: 'round',
         lineJoin: 'round',
-        dashArray,
+        dashArray: statusStyle ? statusStyle.dashArray : dashArray,
       }).addTo(this.map)
       ;(line as any).__tpFrom = a.stopId
       ;(line as any).__tpTo = b.stopId
@@ -286,7 +309,7 @@ export class LeafletCanvas implements MapController {
       labelPoint = latlngs[midIndex] || labelPoint
     } else if (mode === 'flight') {
       const arc = arcPoints([a.poi.lng, a.poi.lat], [b.poi.lng, b.poi.lat])
-      const line = L.polyline(arc, this._routeStyle('flight')).addTo(this.map)
+      const line = L.polyline(arc, this._routeStyle('flight', false, status)).addTo(this.map)
       ;(line as any).__tpFrom = a.stopId
       ;(line as any).__tpTo = b.stopId
       out.push(line)
@@ -294,7 +317,7 @@ export class LeafletCanvas implements MapController {
     } else {
       const line = L.polyline(
         [[a.poi.lat, a.poi.lng], [b.poi.lat, b.poi.lng]],
-        this._routeStyle(mode),
+        this._routeStyle(mode, false, status),
       ).addTo(this.map)
       ;(line as any).__tpFrom = a.stopId
       ;(line as any).__tpTo = b.stopId
@@ -656,7 +679,7 @@ export class LeafletCanvas implements MapController {
     const target = this.map.project([place.lat, place.lng], zoom)
     const wanted = L.point((size.x - inset) / 2, (size.y - bottom) / 2)
     const center = target.add(L.point(size.x / 2 - wanted.x, size.y / 2 - wanted.y))
-    this.map.setView(this.map.unproject(center, zoom), zoom, { animate: true })
+    this.map.setView(this.map.unproject(center, zoom), zoom, { animate: !prefersReducedMotion() })
   }
 
   fitView(day: number | 'all' | null) {
@@ -703,7 +726,7 @@ export class LeafletCanvas implements MapController {
       (size.y - bottom) / 2,
     )
     const center = target.add(L.point(size.x / 2 - wanted.x, size.y / 2 - wanted.y))
-    this.map.setView(this.map.unproject(center, zoom), zoom, { animate: true })
+    this.map.setView(this.map.unproject(center, zoom), zoom, { animate: !prefersReducedMotion() })
   }
 
   selectStop(stopId: string | null, fromMap = false) {
@@ -734,6 +757,10 @@ export class LeafletCanvas implements MapController {
     this.diffTags.set(stopId, text)
     const stop = this.stops.find(s => s.stopId === stopId)
     if (stop) this._refreshMarker(stop)
+  }
+
+  resize() {
+    this.map.invalidateSize({ pan: false })
   }
 
   setRightInset(px: number) {

@@ -65,7 +65,7 @@ export function TripList() {
         <button className={`mode-pill ${config?.agentMode === 'real' ? 'real' : 'demo'}`} type="button" onClick={openSettings} title="接入真实模型/高德/Tavily">
           <span className="mode-dot" /> {config?.agentMode === 'real' ? '真实模式' : '演示模式'}
         </button>
-        <button className="btn btn-sm" type="button" onClick={openSettings}>
+        <button className="btn btn-sm list-settings" type="button" onClick={openSettings}>
           <Icon name="settings" /> 接入配置
         </button>
         <button className="icon-btn" type="button" aria-label="切换深色模式" onClick={toggleTheme}>
@@ -81,10 +81,12 @@ export function TripList() {
       <main className="list-main">
         <div className="list-head">
           <div>
-            <h1>我的行程</h1>
+            <h1>我的行程 <span className="count">共 {trips.length} 个行程</span></h1>
             <p className="list-sub">单用户本地模式 · 所有行程由服务端持有，可随时回到任意版本</p>
           </div>
-          <span className="count">共 {trips.length} 个行程</span>
+          <button className="btn btn-primary" type="button" onClick={onNew} disabled={creating}>
+            <Icon name="plus" /> 新建行程
+          </button>
         </div>
 
         {loading && trips.length === 0 && (
@@ -100,11 +102,42 @@ export function TripList() {
           </div>
         )}
 
-        {!loading && !error && (
+        {!loading && !error && trips.length === 0 && (
+          <div className="list-empty">
+            <span className="list-empty-icon"><Icon name="plus" /></span>
+            <h2>创建你的第一个行程</h2>
+            <p>从一句话开始，AI 帮你查信息、排天数、订路线</p>
+            <button className="btn btn-primary btn-lg" type="button" onClick={onNew} disabled={creating}>
+              <Icon name="plus" /> {creating ? '正在创建…' : '新建行程'}
+            </button>
+          </div>
+        )}
+
+        {!loading && !error && trips.length > 0 && (
           <div className="trip-grid">
             {trips.map(trip => {
               const points = (trip.routePoints || []) as [number, number][]
-              const thumb = renderThumbSvg(points, DAY_COLORS)
+              const thumb = points.length > 0 ? renderThumbSvg(points, DAY_COLORS) : ''
+              const confirmed = trip.confirmedDays || 0
+              const total = trip.days || 0
+              const complete = trip.tripStatus === 'complete'
+              const spotTotal = trip.spotCandidates || 0
+              const statusBadge = complete ? (
+                <span className="chip" style={{ color: 'var(--success)' }}>
+                  <Icon name="checkCircle" /> 已完成
+                </span>
+              ) : total > 0 ? (
+                <span className="chip chip-warning">
+                  <Icon name="clock" /> 规划中 {confirmed}/{total}
+                </span>
+              ) : spotTotal > 0 ? (
+                <span className="chip chip-primary">
+                  <Icon name="pin" />{' '}
+                  {trip.spotsConfirmed
+                    ? '景点已锁定'
+                    : `景点确认 ${trip.spotsSelected || 0}/${spotTotal}`}
+                </span>
+              ) : null
               const conflictBadge = trip.errorCount ? (
                 <span className="badge badge-error">
                   <Icon name="warn" /> {trip.errorCount} 错误{trip.warningCount ? ` · ${trip.warningCount} 警告` : ''}
@@ -117,44 +150,52 @@ export function TripList() {
                 <span className="chip" style={{ color: 'var(--success)' }}>
                   <Icon name="checkCircle" /> 已完成
                 </span>
-              ) : (
+              ) : spotTotal > 0 && total === 0 ? null : (
                 <span className="chip"><Icon name="check" /> 校验通过</span>
               )
+              const hasDest = !!(trip.dest || trip.origin)
+              const hasDate = !!trip.dateStart
+              const hasTransport = !!trip.transportMode
+              const transportIcon = trip.transportMode === 'train' ? 'train' : trip.transportMode === 'flight' ? 'flight' : 'car'
+              const transportLabel = trip.transportMode === 'train' ? '火车' : trip.transportMode === 'flight' ? '飞机' : trip.transportMode === 'self_drive' ? '自驾' : null
+              const hasMeta = hasDest || hasDate || hasTransport || total > 0 || spotTotal > 0
               return (
                 <Link className="trip-card-link" to={`/t/${trip.tripId}`} key={trip.tripId} aria-label={`打开行程 ${trip.title}`}>
-                  <div className="trip-thumb">
-                    <svg className="thumb" role="img" aria-label={`${trip.dest || trip.title} 路线缩略图`} viewBox="0 0 320 150" dangerouslySetInnerHTML={{ __html: thumb }} />
+                  <div className={`trip-thumb${points.length === 0 ? ' trip-thumb-empty' : ''}`}>
+                    {points.length > 0 ? (
+                      <svg className="thumb" role="img" aria-label={`${trip.dest || trip.title} 路线缩略图`} viewBox="0 0 320 150" dangerouslySetInnerHTML={{ __html: thumb }} />
+                    ) : (
+                      <>
+                        <span className="thumb-empty-label">还没排路线</span>
+                        <span className="thumb-empty-cta">继续规划 →</span>
+                      </>
+                    )}
                     <span className="tt-version">v{trip.version}</span>
                   </div>
                   <div className="trip-card-body">
                     <h3>{trip.title}</h3>
                     <div className="trip-card-meta">
-                      <span><Icon name="map" /> {trip.dest || trip.origin || '目的地待定'}</span>
-                      <span>
-                        <Icon name="calendar" />{' '}
-                        {trip.dateStart ? `${fmtDate(trip.dateStart)} – ${fmtDate(trip.dateEnd)}` : '日期待定'} · {trip.days} 天
-                      </span>
-                      <span>
-                        <Icon name={trip.transportMode === 'train' ? 'train' : trip.transportMode === 'flight' ? 'flight' : 'car'} />{' '}
-                        {trip.transportMode === 'train' ? '火车' : trip.transportMode === 'flight' ? '飞机' : trip.transportMode === 'self_drive' ? '自驾' : '交通待定'}
-                      </span>
+                      {hasDest && <span><Icon name="map" /> {trip.dest || trip.origin}</span>}
+                      {hasDate && <span><Icon name="calendar" /> {fmtDate(trip.dateStart)} – {fmtDate(trip.dateEnd)}</span>}
+                      {total > 0 && <span><Icon name="clock" /> {total} 天</span>}
+                      {total === 0 && spotTotal > 0 && <span><Icon name="pin" /> 景点确认中</span>}
+                      {hasTransport && <span><Icon name={transportIcon} /> {transportLabel}</span>}
+                      {!hasMeta && <span><Icon name="edit" /> 还没设置目的地与日期</span>}
                     </div>
+                    {total > 0 && (
+                      <div className={`trip-progress-bar${complete ? ' done' : ''}`} aria-hidden>
+                        <i style={{ transform: `scaleX(${confirmed / total})` }} />
+                      </div>
+                    )}
                     <div className="trip-card-foot">
                       <span className="updated">更新于 {relativeTime(trip.updatedAt) || '—'}</span>
                       <span className="conflicts">{conflictBadge}</span>
                     </div>
+                    {statusBadge && <div className="trip-card-status">{statusBadge}</div>}
                   </div>
                 </Link>
               )
             })}
-
-            <button className="new-trip-card" type="button" onClick={onNew} disabled={creating}>
-              <span className="plus-circle"><Icon name="plus" /></span>
-              {creating ? '正在创建…' : '新建行程'}
-              <span style={{ fontSize: 'var(--fs-12)', fontWeight: 500, color: 'var(--text-faint)' }}>
-                从一句话开始，AI 帮你排全程
-              </span>
-            </button>
           </div>
         )}
       </main>

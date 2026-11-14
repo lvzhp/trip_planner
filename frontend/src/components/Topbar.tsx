@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { RefObject } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAppStore } from '../stores/appStore'
@@ -9,15 +10,24 @@ import { toast } from '../lib/toast'
 import { shareCurrentTrip } from '../lib/share'
 import { fmtDate } from '../lib/format'
 import { hapticTap } from '../platform/shell'
+import { focusFirst, onMenuKeyDown, onTabListKeyDown } from '../lib/a11y'
 import type { Trip } from '../types'
 
 interface Props {
   readonly: boolean
   onExport: () => void
   onMobileMenu: () => void
+  /** 移动菜单触发器（供菜单关闭时归还焦点） */
+  menuButtonRef?: RefObject<HTMLButtonElement>
 }
 
-export function Topbar({ readonly, onExport, onMobileMenu }: Props) {
+const MODES = [
+  { mode: 'chat' as const, label: '对话', icon: 'chat' },
+  { mode: 'both' as const, label: '行程书', icon: 'panelRight' },
+  { mode: 'map' as const, label: '地图', icon: 'map' },
+]
+
+export function Topbar({ readonly, onExport, onMobileMenu, menuButtonRef }: Props) {
   const navigate = useNavigate()
   const onChatPage = useLocation().pathname.endsWith('/chat')
   const trip = useTripStore(s => s.trip)
@@ -32,7 +42,20 @@ export function Topbar({ readonly, onExport, onMobileMenu }: Props) {
   const [renaming, setRenaming] = useState(false)
   const [titleDraft, setTitleDraft] = useState('')
   const [modelOpen, setModelOpen] = useState(false)
+  const [progressOpen, setProgressOpen] = useState(false)
+  const setActiveDay = useUiStore(s => s.setActiveDay)
+  const viewMode = useUiStore(s => s.viewMode)
+  const setViewMode = useUiStore(s => s.setViewMode)
+  const setMapDay = useUiStore(s => s.setMapDay)
   const menuRef = useRef<HTMLDivElement>(null)
+  const modelSwitchRef = useRef<HTMLButtonElement>(null)
+  const modelMenuRef = useRef<HTMLDivElement>(null)
+
+  // 模型菜单展开时把焦点送进第一项，方向键/Esc 才接得上。
+  useEffect(() => {
+    if (!modelOpen) return
+    focusFirst(modelMenuRef.current, '[role="menuitemradio"]')
+  }, [modelOpen])
 
   useEffect(() => {
     const close = (e: MouseEvent) => {
@@ -79,9 +102,40 @@ export function Topbar({ readonly, onExport, onMobileMenu }: Props) {
         <span className="logo"><Icon name="logo" /></span>
         <span className="desktop-only">Trace Planner</span>
       </Link>
-      <button className="icon-btn hamburger-only" type="button" aria-label="菜单" onClick={onMobileMenu}>
+      <button ref={menuButtonRef} className="icon-btn hamburger-only" type="button" aria-label="菜单" onClick={onMobileMenu}>
         <Icon name="hamburger" />
       </button>
+
+      <div
+        className="topbar-modes"
+        role="tablist"
+        aria-label="视图模式"
+        onKeyDown={event =>
+          onTabListKeyDown(event, index => {
+            setViewMode(MODES[index].mode)
+          })
+        }
+      >
+        <span
+          className="tpm-thumb"
+          aria-hidden
+          style={{ transform: `translateX(${Math.max(0, MODES.findIndex(m => m.mode === viewMode)) * 100}%)` }}
+        />
+        {MODES.map(({ mode, label, icon }) => (
+          <button
+            key={mode}
+            type="button"
+            role="tab"
+            aria-selected={viewMode === mode}
+            tabIndex={viewMode === mode ? 0 : -1}
+            className={viewMode === mode ? 'active' : ''}
+            onClick={() => setViewMode(mode)}
+          >
+            <Icon name={icon} />
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>
 
       <div className="trip-title-block">
         {renaming ? (
@@ -113,6 +167,73 @@ export function Topbar({ readonly, onExport, onMobileMenu }: Props) {
         )}
         <span className="trip-subtitle">{subtitle(trip)}</span>
       </div>
+
+      {trip.days.length === 0 && (trip.spotCandidates?.length || 0) > 0 && (
+        <div className={`trip-progress spot-stage${trip.spotsConfirmed ? ' done' : ''}`} title="S1.5 景点确认">
+          <span className="tp-label">
+            {trip.spotsConfirmed
+              ? `✓ 景点已锁定 · ${trip.lockedSpotIds?.length || 0} 个`
+              : `景点确认 ${trip.spotSelection?.selectedIds?.length || 0}/${trip.spotCandidates?.length || 0}`}
+          </span>
+          <span className="tp-segs" aria-hidden>
+            {(trip.spotCandidates || []).map(candidate => (
+              <i
+                key={candidate.candidateId}
+                className={`tp-seg ${trip.spotSelection?.selectedIds?.includes(candidate.candidateId) ? 'proposed' : 'skeleton'}`}
+              />
+            ))}
+          </span>
+        </div>
+      )}
+
+      {trip.days.length > 0 && (
+        <div className="trip-progress-wrap">
+          <button
+            type="button"
+            className={`trip-progress${trip.status === 'complete' ? ' done' : ''}`}
+            aria-expanded={progressOpen}
+            title={trip.status === 'complete' ? '全部天已确认' : '已确认进度'}
+            onClick={() => setProgressOpen(v => !v)}
+          >
+            <span className="tp-label">
+              {trip.status === 'complete'
+                ? `✓ 已完成 · ${trip.days.length} 天`
+                : `已确认 ${trip.days.filter(d => (d.status || 'confirmed') === 'confirmed').length}/${trip.days.length}`}
+            </span>
+            <span className="tp-segs" aria-hidden>
+              {trip.days.map(day => (
+                <i key={day.dayIndex} className={`tp-seg ${day.status || 'confirmed'}`} />
+              ))}
+            </span>
+          </button>
+          {progressOpen && (
+            <div className="tp-pop" role="dialog" aria-label="天级进度">
+              {trip.days.map(day => {
+                const status = day.status || 'confirmed'
+                return (
+                  <button
+                    key={day.dayIndex}
+                    type="button"
+                    className={`tp-pop-row ${status}`}
+                    onClick={() => {
+                      setActiveDay(day.dayIndex, true)
+                      setMapDay(day.dayIndex)
+                      setProgressOpen(false)
+                    }}
+                  >
+                    <span className={`tp-dot ${status}`} />
+                    <span className="tp-pop-day">Day {day.dayIndex}</span>
+                    <span className="tp-pop-theme">{day.theme || '待定'}</span>
+                    <span className="tp-pop-status">
+                      {status === 'confirmed' ? '已确认' : status === 'proposed' ? '待确认' : '待细化'}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       <button className="version-pill desktop-only" type="button" title="版本历史" onClick={() => openDrawer('version')}>
         <Icon name="history" /> <span>v{trip.version}</span>
@@ -158,10 +279,11 @@ export function Topbar({ readonly, onExport, onMobileMenu }: Props) {
           <>
             <div className="desktop-only" style={{ position: 'relative' }} ref={menuRef}>
               <button
+                ref={modelSwitchRef}
                 className="model-switch"
                 type="button"
                 aria-expanded={modelOpen}
-                aria-haspopup="true"
+                aria-haspopup="menu"
                 onClick={e => {
                   e.stopPropagation()
                   setModelOpen(v => !v)
@@ -171,7 +293,18 @@ export function Topbar({ readonly, onExport, onMobileMenu }: Props) {
                 <span>{model.providerName || providerName(model.provider)} · {model.name || model.model}</span>
                 <Icon name="caretDown" className="caret" />
               </button>
-              <div className={`menu model-menu${modelOpen ? ' open' : ''}`} role="menu">
+              <div
+                className={`menu model-menu${modelOpen ? ' open' : ''}`}
+                role="menu"
+                aria-label="选择模型"
+                ref={modelMenuRef}
+                onKeyDown={event =>
+                  onMenuKeyDown(event, () => {
+                    setModelOpen(false)
+                    modelSwitchRef.current?.focus()
+                  })
+                }
+              >
                 {(config?.providers || []).map(group => (
                   <div key={group.id}>
                     <div className="menu-label">{group.provider}</div>

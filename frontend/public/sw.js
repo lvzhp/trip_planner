@@ -1,5 +1,5 @@
 /* Trace Planner PWA service worker —— 只缓存应用外壳，不碰 /api 与第三方地图瓦片。 */
-const CACHE = 'trace-planner-shell-v1'
+const CACHE = 'trace-planner-shell-v2'
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png']
 
 self.addEventListener('install', event => {

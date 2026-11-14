@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { PlaceDetail, PlaceSegment } from '../types'
 import { Icon } from '../lib/icons'
+import { onTabListKeyDown } from '../lib/a11y'
 import {
   fmtDistance,
   fmtDuration,
@@ -152,13 +153,19 @@ export function PlaceDetailBody({
                 >
                   <Icon name="chevronRight" />
                 </button>
-                <span className="pc-dots" role="tablist" aria-label="图片切换">
+                <span
+                  className="pc-dots"
+                  role="tablist"
+                  aria-label="图片切换"
+                  onKeyDown={event => onTabListKeyDown(event, index => setImageIndex(index))}
+                >
                   {photos.map((_, index) => (
                     <button
                       key={index}
                       type="button"
                       role="tab"
                       aria-selected={index === imageIndex}
+                      tabIndex={index === imageIndex ? 0 : -1}
                       className={index === imageIndex ? 'active' : ''}
                       aria-label={`第 ${index + 1} 张`}
                       onClick={() => setImageIndex(index)}

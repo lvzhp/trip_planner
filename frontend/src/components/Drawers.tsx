@@ -8,6 +8,12 @@ import { fmtDate, fmtMoney, relativeTime } from '../lib/format'
 import { toast } from '../lib/toast'
 import { bookingKindLabel, conflictTypeLabel } from '../lib/icons'
 
+const DRAWER_LABELS = {
+  version: '版本历史',
+  booking: '预订提醒',
+  conflict: '校验冲突',
+} as const
+
 export function Drawers({ onJump, onConflictChoice }: { onJump: (conflict: Conflict) => void; onConflictChoice: (conflict: Conflict, label: string) => void }) {
   const drawer = useUiStore(s => s.drawer)
   const closeDrawer = useUiStore(s => s.closeDrawer)
@@ -23,8 +29,13 @@ export function Drawers({ onJump, onConflictChoice }: { onJump: (conflict: Confl
   if (!drawer) return null
   return (
     <>
-      <div className="drawer-scrim open" onClick={closeDrawer} />
-      <aside className={`drawer open drawer-${drawer}`} role="dialog" aria-modal="true">
+      <div className="drawer-scrim open" role="presentation" onClick={closeDrawer} />
+      <aside
+        className={`drawer open drawer-${drawer}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={DRAWER_LABELS[drawer]}
+      >
         {drawer === 'version' && <VersionDrawer onClose={closeDrawer} readonly={readonly} />}
         {drawer === 'booking' && <BookingDrawer onClose={closeDrawer} />}
         {drawer === 'conflict' && <ConflictDrawer onClose={closeDrawer} onJump={onJump} onConflictChoice={onConflictChoice} />}
@@ -237,7 +248,7 @@ function BookingDrawer({ onClose }: { onClose: () => void }) {
               共 <strong className="num">{items.length}</strong> 项 · 已完成 <strong className="num">{doneCount}</strong> 项
             </span>
             <span className="bs-progress">
-              <i style={{ width: `${items.length ? (doneCount / items.length) * 100 : 0}%` }} />
+              <i style={{ transform: `scaleX(${items.length ? doneCount / items.length : 0})` }} />
             </span>
           </div>
           {groups.map(g => {

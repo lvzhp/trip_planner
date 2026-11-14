@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import type { UserProfile } from '../types'
 import { Icon } from '../lib/icons'
@@ -51,6 +51,36 @@ export function ProfileOnboarding({ onSaved }: Props) {
     }
   }, [readonly])
 
+  const submit = useCallback(
+    async (skip: boolean) => {
+      if (saving) return
+      setSaving(true)
+      try {
+        const saved = skip
+          ? await api.updateProfile({ skip: true })
+          : await api.updateProfile({ diet, taste })
+        setProfile(saved)
+        onSaved?.(saved)
+        if (!skip) toast('已记住你的口味，之后不再问')
+      } catch (err) {
+        toast(err instanceof Error ? err.message : '保存失败', 'xCircle')
+      } finally {
+        setSaving(false)
+      }
+    },
+    [saving, diet, taste, onSaved],
+  )
+
+  // Esc 与「跳过」同义：写 dismissed=true 后永久不再弹（审计 MEDIUM）
+  useEffect(() => {
+    if (readonly || !checked || !profile || profile.exists) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') void submit(true)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [readonly, checked, profile, submit])
+
   if (readonly || !checked || !profile || profile.exists) return null
 
   const options = profile.options || { diet: [], taste: [] }
@@ -59,25 +89,9 @@ export function ProfileOnboarding({ onSaved }: Props) {
     setList(list.includes(value) ? list.filter(x => x !== value) : [...list, value])
   }
 
-  const submit = async (skip: boolean) => {
-    setSaving(true)
-    try {
-      const saved = skip
-        ? await api.updateProfile({ skip: true })
-        : await api.updateProfile({ diet, taste })
-      setProfile(saved)
-      onSaved?.(saved)
-      if (!skip) toast('已记住你的口味，之后不再问')
-    } catch (err) {
-      toast(err instanceof Error ? err.message : '保存失败', 'xCircle')
-    } finally {
-      setSaving(false)
-    }
-  }
-
   return (
     <>
-      <div className="settings-scrim" onClick={() => void submit(true)} />
+      <div className="settings-scrim" role="presentation" onClick={() => void submit(true)} />
       <div className="settings-modal profile-modal" role="dialog" aria-modal="true" aria-label="口味偏好">
         <div className="settings-head">
           <div>

@@ -1,4 +1,4 @@
-import type { MessageSegment, SseEvent, Trip } from '../types'
+import type { GuideFetchedPayload, MessageSegment, RoutePreview, SseEvent, Trip } from '../types'
 import { analyzeTurns, buildQaStubs } from './qaModel'
 
 export interface AskAnswerData {
@@ -16,6 +16,8 @@ export interface ChatUserItem {
   text: string
   at?: string
   contextTags: any[]
+  /** user = 用户发起；system = 服务端自动推进（如「确定，继续下一天」） */
+  origin?: 'user' | 'system'
 }
 export interface ChatAssistantItem {
   kind: 'assistant'
@@ -62,6 +64,37 @@ export interface ChatQaStubItem {
   snippet: string
   seq: number
 }
+/** 系统提示行（确认回执 / REST 直改降级 / 骨架确认）。连续多条在 ChatPane 折叠成一组。 */
+export interface ChatSystemItem {
+  kind: 'system'
+  key: string
+  text: string
+  at?: string
+  variant?: string
+  seq: number
+}
+/** 当天行程卡（S4 的核心交互物，04 §3）；同一张卡按天原位更新。 */
+export interface ChatDayCardItem {
+  kind: 'day-card'
+  key: string
+  dayIndex: number
+  seq: number
+}
+/** 攻略解析状态条（04 §6） */
+export interface ChatGuideItem {
+  kind: 'guide'
+  key: string
+  payload: GuideFetchedPayload
+  seq: number
+}
+/** 对话内路线预览卡（preview_routes → route_preview 事件） */
+export interface ChatRoutePreviewItem {
+  kind: 'route-preview'
+  key: string
+  preview: RoutePreview
+  seq: number
+}
+
 export type ChatItem =
   | ChatUserItem
   | ChatAssistantItem
@@ -69,6 +102,10 @@ export type ChatItem =
   | ChatAskItem
   | ChatThinkingItem
   | ChatQaStubItem
+  | ChatSystemItem
+  | ChatDayCardItem
+  | ChatGuideItem
+  | ChatRoutePreviewItem
 
 export function collectAnswers(events: SseEvent[]): Record<string, { answers: AskAnswerData[]; freeText?: string | null }> {
   const out: Record<string, { answers: AskAnswerData[]; freeText?: string | null }> = {}
@@ -130,6 +167,69 @@ export function buildChatItems(events: SseEvent[]): ChatItem[] {
       continue
     }
     if (ev.type === 'plan_patch') {
+      const payload = ev.payload || {}
+      const days = Array.isArray(payload.trip?.days) ? payload.trip.days : []
+      const changed = payload.changed || {}
+      const changedDays = new Set<number>(
+        [
+          ...(Array.isArray(changed.dayIndexes) ? changed.dayIndexes : []),
+          ...(Array.isArray(changed.downgradedDays) ? changed.downgradedDays : []),
+        ].map((value: any) => Number(value)),
+      )
+      const hasChangedInfo =
+        Array.isArray(changed.dayIndexes) || Array.isArray(changed.downgradedDays)
+      for (const day of days) {
+        if (day.status !== 'proposed') continue
+        // 只给「这个补丁真的动过的天」出卡。Day 3 的补丁里 trip.days 当然
+        // 也包含还开着的 Day 1；以前会把 Day 1 卡片重新渲染到 Day 3 回合里。
+        if (hasChangedInfo && !changedDays.has(Number(day.dayIndex))) continue
+        items.push({
+          kind: 'day-card',
+          key: `day-card-${day.dayIndex}-${ev.seq}`,
+          dayIndex: Number(day.dayIndex),
+          seq: ev.seq,
+        })
+      }
+      i++
+      continue
+    }
+    if (ev.type === 'system_message') {
+      const p = ev.payload || {}
+      const text = String(p.text || '').trim()
+      if (text) {
+        items.push({
+          kind: 'system',
+          key: `sys-${ev.seq}`,
+          text,
+          at: p.at,
+          variant: p.kind || p.variant,
+          seq: ev.seq,
+        })
+      }
+      i++
+      continue
+    }
+    if (ev.type === 'guide_fetched') {
+      items.push({
+        kind: 'guide',
+        key: `guide-${ev.seq}`,
+        payload: (ev.payload || {}) as GuideFetchedPayload,
+        seq: ev.seq,
+      })
+      i++
+      continue
+    }
+    if (ev.type === 'route_preview') {
+      items.push({
+        kind: 'route-preview',
+        key: `route-preview-${ev.seq}`,
+        preview: (ev.payload || {}) as unknown as RoutePreview,
+        seq: ev.seq,
+      })
+      i++
+      continue
+    }
+    if (ev.type === 'day_confirmed') {
       i++
       continue
     }
@@ -146,6 +246,7 @@ export function buildChatItems(events: SseEvent[]): ChatItem[] {
           text: p.text || '',
           at: p.at,
           contextTags: p.contextTags || [],
+          origin: p.origin === 'system' ? 'system' : 'user',
         })
       } else {
         items.push({

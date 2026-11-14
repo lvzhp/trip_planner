@@ -27,7 +27,7 @@ function ensureHost(): HTMLDivElement {
 }
 
 function iconSvg(name: string): string {
-  return `<svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[name] || ICON_PATHS.checkCircle}</svg>`
+  return `<svg class="od-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[name] || ICON_PATHS.checkCircle}</svg>`
 }
 
 /**
@@ -70,8 +70,9 @@ export function toast(message: string, iconNameOrOpts: string | ToastOptions = '
   function dismiss(delay: number) {
     window.clearTimeout(timer)
     window.setTimeout(() => {
-      node.style.opacity = '0'
-      node.style.transition = 'opacity .25s'
+      // 淡出交给 CSS 的 .toast.out：内联 transition 会绕过 tokens.css 的
+      // prefers-reduced-motion 全局覆盖（它只压 CSS 声明）。
+      node.classList.add('out')
       window.setTimeout(() => node.remove(), 260)
     }, delay)
   }

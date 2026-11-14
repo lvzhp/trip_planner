@@ -4,6 +4,7 @@
 
 import type {
   CandidatePlace,
+  DayStatus,
   Day,
   DiffEntry,
   FlightDetail,
@@ -134,6 +135,8 @@ const WAYPOINT_COORDS = [
 
 export interface MapStop extends Stop {
   dayIndex: number
+  /** 天生命周期（progressive-plan 04 §1）：路线/ marker 的三态渲染 */
+  dayStatus?: DayStatus
 }
 
 interface Segment {
@@ -180,6 +183,7 @@ export class MapCanvas {
   savedList: SavedPlace[] = []
   routePolyline = new Map<string, [number, number][]>()
   routeLegsById = new Map<string, RouteLeg>()
+  dayStatus = new Map<number, DayStatus>()
   highlightIds: Set<string> = new Set()
   layers: MapLayers = { trip: true, nearby: true, saved: false }
   private candidateClusterKeys = new Map<string, string>()
@@ -190,7 +194,7 @@ export class MapCanvas {
     this.opts = { interactive: true, ...opts }
     container.classList.add('map-canvas')
     container.innerHTML = `
-      <svg class="map-svg" aria-label="行程地图">
+      <svg class="map-svg" role="img" aria-label="行程地图">
         <g class="viewport">
           <g class="layer-basemap">${basemap()}</g>
           <g class="layer-routes"></g>
@@ -259,9 +263,11 @@ export class MapCanvas {
   setTrip(trip: Trip) {
     this.stops = []
     this.waypoints = []
+    this.dayStatus.clear()
     for (const day of trip.days) {
+      this.dayStatus.set(day.dayIndex, day.status || 'confirmed')
       for (const stop of day.stops) {
-        this.stops.push({ ...stop, dayIndex: day.dayIndex })
+        this.stops.push({ ...stop, dayIndex: day.dayIndex, dayStatus: day.status || 'confirmed' })
         for (const act of stop.activities) {
           const td = act.transitDetail
           if (td && td.mode === 'self_drive') {
@@ -356,7 +362,7 @@ export class MapCanvas {
 
   _renderFlightArc(a: { x: number; y: number }, b: { x: number; y: number }, meta: FlightDetail, dayIdx: number) {
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g')
-    g.setAttribute('class', 'segment')
+    g.setAttribute('class', `segment route-status-${this.dayStatus.get(dayIdx) || 'confirmed'}`)
     g.dataset.day = String(dayIdx)
     const mx = a.x + (b.x - a.x) * 0.8
     const my = a.y + (b.y - a.y) * 0.8
@@ -414,7 +420,7 @@ export class MapCanvas {
       ({ city: 'route-city', flight: 'route-flight', train: 'route-train', self_drive: 'route-drive' } as Record<string, string>)[mode] ||
       'route-city'
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g')
-    g.setAttribute('class', 'segment')
+    g.setAttribute('class', `segment route-status-${this.dayStatus.get(dayIdx) || 'confirmed'}`)
     g.dataset.day = String(dayIdx)
     // 真实道路几何（mindtrip/06 §5 / 04-replicate W2）：drive/walk/transit 走 polyline，
     // 没有几何时才退回两点一线，并在信息条标「示意」。
@@ -522,7 +528,7 @@ export class MapCanvas {
   _renderMarker(stop: MapStop) {
     const p = project(stop.poi.lng || 0, stop.poi.lat || 0)
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g')
-    g.setAttribute('class', 'marker')
+    g.setAttribute('class', `marker marker-status-${stop.dayStatus || 'confirmed'}`)
     g.dataset.stopId = stop.stopId
     g.dataset.day = String(stop.dayIndex)
     g.style.setProperty('--day-color', dayColorVar(stop.dayIndex))
@@ -881,9 +887,11 @@ export class MapCanvas {
     const previous = new Map(this.stops.map(s => [s.stopId, s]))
     const nextStops: MapStop[] = []
     const daysToRebuild = new Set(changedDays)
+    this.dayStatus.clear()
     for (const day of trip.days) {
+      this.dayStatus.set(day.dayIndex, day.status || 'confirmed')
       for (const stop of day.stops) {
-        nextStops.push({ ...stop, dayIndex: day.dayIndex })
+        nextStops.push({ ...stop, dayIndex: day.dayIndex, dayStatus: day.status || 'confirmed' })
       }
     }
     const nextIds = new Set(nextStops.map(s => s.stopId))

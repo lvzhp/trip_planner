@@ -3,12 +3,25 @@ import type { AskUserAnswer } from '../types'
 import { useTripStore } from '../stores/tripStore'
 import { useUiStore } from '../stores/uiStore'
 import { buildChatItems, type ChatQaStubItem } from './chatModel'
-import { AskCard, AssistantMessage, Assumptions, ReadyCard, ThinkingNote, ToolGroup, UserMessage } from './messages'
+import {
+  AskCard,
+  AssistantMessage,
+  Assumptions,
+  DayCard,
+  FinalCard,
+  GuideStatusRow,
+  ReadyCard,
+  SystemNoteGroup,
+  ThinkingNote,
+  ToolGroup,
+  UserMessage,
+} from './messages'
 import { Composer, type ComposerHandle } from './Composer'
 import { Icon } from '../lib/icons'
 import { toast } from '../lib/toast'
 import { Markdown } from '../lib/markdown'
 import { SubagentView } from './SubagentView'
+import { RoutePreviewCard } from './RoutePreviewCard'
 
 /** qa 回合在对话栏的存根（docs/07 §8）：一行摘要，点击跳 stop 详情·问答段并高亮该条。 */
 function QaStub({ item, onOpen }: { item: ChatQaStubItem; onOpen: () => void }) {
@@ -35,9 +48,31 @@ interface Props {
   onSend: (text: string) => void
   onAskAnswer: (askId: string | null, answers: AskUserAnswer[], freeText: string | null) => void
   onSlash: (command: string) => boolean
+  /** 当天行程卡：确认 / 继续修改 / 让 agent 处理冲突（progressive-plan 04 §3） */
+  onConfirmDay?: (dayIndex: number, advance: boolean) => void
+  onEditDay?: (dayIndex: number) => void
+  onAgentFix?: (dayIndex: number) => void
+  onJumpDay?: (dayIndex: number) => void
+  onShare?: () => void
+  /** 攻略抓取失败时的「粘贴正文」入口（03 §8） */
+  onPaste?: (url?: string) => void
+  /** 只渲染线程，不渲染输入区（桌面「行程书」模式把输入统一放在底部指令栏） */
+  threadOnly?: boolean
 }
 
-export function ChatPane({ composerRef, onSend, onAskAnswer, onSlash }: Props) {
+export function ChatPane({
+  composerRef,
+  onSend,
+  onAskAnswer,
+  onSlash,
+  onConfirmDay,
+  onEditDay,
+  onAgentFix,
+  onJumpDay,
+  onShare,
+  onPaste,
+  threadOnly = false,
+}: Props) {
   const events = useTripStore(s => s.events)
   const trip = useTripStore(s => s.trip)
   const sending = useTripStore(s => s.sending)
@@ -48,6 +83,14 @@ export function ChatPane({ composerRef, onSend, onAskAnswer, onSlash }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const items = useMemo(() => buildChatItems(events), [events])
   const hasReady = items.some(item => item.kind === 'assistant' && item.card === 'ready')
+  // 同一天多次修改 = 同一张卡原位更新，历史卡置灰（04 §3）
+  const latestDayCard = useMemo(() => {
+    const last = new Map<number, number>()
+    for (const item of items) {
+      if (item.kind === 'day-card') last.set(item.dayIndex, item.seq)
+    }
+    return last
+  }, [items])
 
   useLayoutEffect(() => {
     const host = scrollRef.current
@@ -75,7 +118,7 @@ export function ChatPane({ composerRef, onSend, onAskAnswer, onSlash }: Props) {
   }
 
   return (
-    <section className="chat-pane" id="chat-pane" aria-label="对话区">
+    <section className={`chat-pane${threadOnly ? ' thread-only' : ''}`} id="chat-pane" aria-label="对话区">
       <div className="chat-scroll" id="chat-scroll" ref={scrollRef}>
         {items.length === 0 && !sending && !trip?.days.length && (
           <div className="chat-empty">
@@ -85,6 +128,9 @@ export function ChatPane({ composerRef, onSend, onAskAnswer, onSlash }: Props) {
             <h2>把一次旅行，聊成一份行程</h2>
             <p>
               说目的地、时间和偏好，我会用高德检索地点、算清路程，写成一份可在地图上改的行程文档。
+            </p>
+            <p>
+              对话、地图、行程卡片三向联动：点卡片在地图上定位，点地图标记看详情，点卡片上的「改这里」对着这句话改行程。
             </p>
             <div className="ce-suggestions">
               {[
@@ -104,14 +150,34 @@ export function ChatPane({ composerRef, onSend, onAskAnswer, onSlash }: Props) {
                 </button>
               ))}
             </div>
-            <button className="btn btn-sm" type="button" onClick={() => openDrawer('booking')}>
-              <Icon name="calendar" /> 查看预订提醒
-            </button>
+            <div className="ce-actions">
+              <button
+                className="btn btn-sm"
+                type="button"
+                onClick={() => useUiStore.getState().openGuideLinks()}
+              >
+                <Icon name="quote" /> 有攻略链接？连需求一起发
+              </button>
+              <button className="btn btn-sm" type="button" onClick={() => openDrawer('booking')}>
+                <Icon name="calendar" /> 查看预订提醒
+              </button>
+            </div>
           </div>
         )}
 
         {items.map((item, index) => {
-          if (item.kind === 'user') return <UserMessage item={item} key={`u-${item.event.seq}`} />
+          if (item.kind === 'system' && index > 0 && items[index - 1].kind === 'system') return null
+          if (item.kind === 'user') {
+            if (item.origin === 'system') {
+              return (
+                <div className="system-turn-row" key={`sys-turn-${item.event.seq}`} role="status">
+                  <Icon name="sparkle" />
+                  <span>系统 · {item.text}</span>
+                </div>
+              )
+            }
+            return <UserMessage item={item} key={`u-${item.event.seq}`} />
+          }
           if (item.kind === 'assistant') return <AssistantMessage item={item} key={`a-${item.event.seq}`} />
           if (item.kind === 'qa-stub')
             return (
@@ -135,10 +201,49 @@ export function ChatPane({ composerRef, onSend, onAskAnswer, onSlash }: Props) {
               />
             )
           if (item.kind === 'thinking') return <ThinkingNote key={item.key} text={item.text} />
+          if (item.kind === 'system') {
+            // 连续多条系统提示折成一组（04 §6）
+            const grouped = [item]
+            let cursor = index + 1
+            while (cursor < items.length && items[cursor].kind === 'system') {
+              grouped.push(items[cursor] as typeof item)
+              cursor += 1
+            }
+            return (
+              <SystemNoteGroup
+                key={item.key}
+                items={grouped.map(entry => ({ key: entry.key, text: entry.text, at: entry.at, variant: entry.variant }))}
+              />
+            )
+          }
+          if (item.kind === 'guide') {
+            return <GuideStatusRow key={item.key} payload={item.payload} onPaste={url => onPaste?.(url)} />
+          }
+          if (item.kind === 'route-preview') {
+            return <RoutePreviewCard key={item.key} preview={item.preview} />
+          }
+          if (item.kind === 'day-card') {
+            return (
+              <DayCard
+                key={item.key}
+                dayIndex={item.dayIndex}
+                superseded={latestDayCard.get(item.dayIndex) !== item.seq}
+                onConfirm={(dayIndex, advance) => onConfirmDay?.(dayIndex, advance)}
+                onEdit={dayIndex => onEditDay?.(dayIndex)}
+                onAgentFix={dayIndex => onAgentFix?.(dayIndex)}
+                onJump={dayIndex => onJumpDay?.(dayIndex)}
+              />
+            )
+          }
           return null
         })}
 
-        {trip && trip.days.length > 0 && derived && !hasReady && (
+        {trip &&
+          trip.planFlow !== 'progressive' &&
+          trip.days.length > 0 &&
+          trip.days.every(day => (day.status || 'confirmed') === 'confirmed') &&
+          derived &&
+          !hasReady && (
           <div className="msg-ai saved-trip-intro">
             <span className="avatar"><Icon name="sparkle" /></span>
             <div style={{ minWidth: 0, flex: 1 }}>
@@ -163,9 +268,12 @@ export function ChatPane({ composerRef, onSend, onAskAnswer, onSlash }: Props) {
             </div>
           </div>
         )}
+        {trip && trip.days.length > 0 && trip.status === 'complete' && derived && (
+          <FinalCard onBooking={() => openDrawer('booking')} onShare={() => onShare?.()} />
+        )}
         {trip && !trip.days.length && items.length === 0 && <div style={{ height: 1 }} />}
       </div>
-      <Composer ref={composerRef} onSend={onSend} onSlash={onSlash} />
+      {!threadOnly && <Composer ref={composerRef} onSend={onSend} onSlash={onSlash} />}
     </section>
   )
 }

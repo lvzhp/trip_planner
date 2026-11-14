@@ -21,10 +21,14 @@ interface Props {
   mapRef: React.MutableRefObject<MapController | null>
   onMarkerClick: (stopId: string, dayIndex: number) => void
   onBlankClick: () => void
+  /** 只保留地图本身：隐藏图例 / 当天卡 / 搜索工具条（桌面「行程书」右栏） */
+  compact?: boolean
+  /** 覆盖地图右内边距；行程书模式传 0，避免地图为不存在浮层让位 */
+  rightInset?: number
   children?: React.ReactNode
 }
 
-export function MapPane({ mapRef, onMarkerClick, onBlankClick, children }: Props) {
+export function MapPane({ mapRef, onMarkerClick, onBlankClick, compact = false, rightInset, children }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const initializedFor = useRef<string | null>(null)
   const lastDiffNonce = useRef(0)
@@ -197,7 +201,7 @@ export function MapPane({ mapRef, onMarkerClick, onBlankClick, children }: Props
         controller.destroy()
         return
       }
-      controller.setRightInset(!useUiStore.getState().panelCollapsed && window.innerWidth > 767 ? 384 : 0)
+      controller.setRightInset(0)
       controller.setBottomInset(0)
       mapRef.current = controller
       initializedFor.current = null
@@ -350,7 +354,7 @@ export function MapPane({ mapRef, onMarkerClick, onBlankClick, children }: Props
   useEffect(() => {
     if (!ready) return
     const map = mapRef.current
-    map?.setRightInset(!panelCollapsed && !mobile ? 384 : 0)
+    map?.setRightInset(rightInset ?? (!panelCollapsed && !mobile ? 384 : 0))
     const h = hostRef.current?.clientHeight || 0
     const bottom = !mobile ? 0 : mobileSheet === 0 ? 64 : mobileSheet === 1 ? Math.round(h * 0.42) : Math.round(h * 0.78)
     map?.setBottomInset(bottom)
@@ -358,15 +362,16 @@ export function MapPane({ mapRef, onMarkerClick, onBlankClick, children }: Props
     // 等抽屉高度落定后再 fit：StrictMode 下首次 effect 的 80ms 定时器会被 cleanup 掉
     const t = window.setTimeout(() => mapRef.current?.fitView(mapDay), 140)
     return () => window.clearTimeout(t)
-  }, [mapDay, ready, panelCollapsed, mobile, mobileSheet, mapRef])
+  }, [mapDay, ready, panelCollapsed, mobile, mobileSheet, mapRef, rightInset])
 
   // 行程抽屉打开时只改右内边距，不重新 fit（关闭后地图保持原视野）
   useEffect(() => {
     if (!ready || mobile) return
     const map = mapRef.current
-    const inset = itineraryOpen ? itineraryWidth : !panelCollapsed ? 384 : 0
+    const base = rightInset ?? (!panelCollapsed ? 384 : 0)
+    const inset = itineraryOpen && !compact ? itineraryWidth : base
     map?.setRightInset(inset)
-  }, [itineraryOpen, itineraryWidth, panelCollapsed, mobile, ready, mapRef])
+  }, [itineraryOpen, itineraryWidth, panelCollapsed, mobile, ready, mapRef, rightInset, compact])
 
   // selection (single source of truth)
   useEffect(() => {
@@ -379,7 +384,10 @@ export function MapPane({ mapRef, onMarkerClick, onBlankClick, children }: Props
     let raf = 0
     const observer = new ResizeObserver(() => {
       cancelAnimationFrame(raf)
-      raf = requestAnimationFrame(() => mapRef.current?.fitView(mapDay))
+      raf = requestAnimationFrame(() => {
+        mapRef.current?.resize?.()
+        mapRef.current?.fitView(mapDay)
+      })
     })
     observer.observe(hostRef.current)
     return () => {
@@ -389,9 +397,10 @@ export function MapPane({ mapRef, onMarkerClick, onBlankClick, children }: Props
   }, [mapDay, remapTrigger(panelCollapsed)])
 
   const day = trip?.days.find(d => d.dayIndex === activeDay)
+  const setPanelCollapsed = useUiStore(s => s.setPanelCollapsed)
 
   return (
-    <section className="map-pane" aria-label="行程地图">
+    <section className={`map-pane${compact ? ' compact' : ''}`} aria-label="行程地图">
       <div id="map-canvas" ref={hostRef} />
 
       <div className="map-overlay map-controls-tr">
@@ -403,7 +412,7 @@ export function MapPane({ mapRef, onMarkerClick, onBlankClick, children }: Props
             <Icon name="minus" />
           </button>
           <button type="button" onClick={() => mapRef.current?.fitView(mapDay)} aria-label="适应视野" title="适应视野">
-            <Icon name="maximize" />
+            <Icon name="crosshair" />
           </button>
           <button
             type="button"
@@ -417,6 +426,16 @@ export function MapPane({ mapRef, onMarkerClick, onBlankClick, children }: Props
           >
             <Icon name="layers" />
           </button>
+          {panelCollapsed && !mobile && (
+            <button
+              type="button"
+              onClick={() => setPanelCollapsed(false)}
+              aria-label="展开行程卡片"
+              title="展开行程卡片"
+            >
+              <Icon name="panelRight" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -439,6 +458,19 @@ export function MapPane({ mapRef, onMarkerClick, onBlankClick, children }: Props
         <div className="legend-row">
           <svg width="30" height="10" aria-hidden="true"><line x1="2" y1="5" x2="28" y2="5" stroke="var(--line-drive)" strokeWidth="3" strokeLinecap="round" /></svg>
           <span>路线</span>
+        </div>
+        {/* 天状态三色（progressive-plan 04 §2） */}
+        <div className="legend-row legend-status">
+          <svg width="30" height="10" aria-hidden="true"><line x1="2" y1="5" x2="28" y2="5" stroke="var(--success, #1D6F5C)" strokeWidth="3" strokeLinecap="round" /></svg>
+          <span>已确认</span>
+        </div>
+        <div className="legend-row legend-status">
+          <svg width="30" height="10" aria-hidden="true"><line x1="2" y1="5" x2="28" y2="5" stroke="var(--warning, #D97706)" strokeWidth="3" strokeDasharray="6 4" strokeLinecap="round" /></svg>
+          <span>待确认</span>
+        </div>
+        <div className="legend-row legend-status">
+          <svg width="30" height="10" aria-hidden="true"><line x1="2" y1="5" x2="28" y2="5" stroke="var(--text-faint, #94A3B8)" strokeWidth="2.5" strokeDasharray="2 5" strokeLinecap="round" /></svg>
+          <span>待细化</span>
         </div>
       </div>
 

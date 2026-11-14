@@ -5,10 +5,17 @@ import { useUiStore } from '../stores/uiStore'
 import { Icon } from '../lib/icons'
 import { fmtDate, fmtMoney } from '../lib/format'
 import { DistanceRow } from './DistanceRow'
+import { onTabListKeyDown } from '../lib/a11y'
 import { toast } from '../lib/toast'
 import type { Day, Stop } from '../types'
 
 type Tab = 'plan' | 'budget' | 'booking'
+
+const DRAWER_TABS: { key: Tab; label: string }[] = [
+  { key: 'plan', label: '行程' },
+  { key: 'budget', label: '预算' },
+  { key: 'booking', label: '预订' },
+]
 
 /**
  * 行程抽屉（mindtrip/06 §7）：文档层，覆盖地图但不挤占——打开时地图
@@ -186,19 +193,21 @@ export function ItineraryDrawer() {
           </span>
         </div>
 
-        <div className="id-tabs" role="tablist" aria-label="行程文档分区">
-          {[
-            ['plan', '行程'],
-            ['budget', '预算'],
-            ['booking', '预订'],
-          ].map(([key, label]) => (
+        <div
+          className="id-tabs"
+          role="tablist"
+          aria-label="行程文档分区"
+          onKeyDown={event => onTabListKeyDown(event, index => setTab(DRAWER_TABS[index].key))}
+        >
+          {DRAWER_TABS.map(({ key, label }) => (
             <button
               key={key}
               type="button"
               role="tab"
               aria-selected={tab === key}
+              tabIndex={tab === key ? 0 : -1}
               className={tab === key ? 'active' : ''}
-              onClick={() => setTab(key as Tab)}
+              onClick={() => setTab(key)}
             >
               {label}
             </button>

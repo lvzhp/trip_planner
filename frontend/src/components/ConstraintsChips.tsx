@@ -121,20 +121,20 @@ export function ConstraintsChips() {
 
   return (
     <div className="constraints-chips" ref={anchorRef}>
-      <button type="button" className="cc-chip" onClick={() => setOpen(v => !v)} title="修改目的地">
-        <Icon name="pin" /> {city}
+      <button type="button" className="cc-chip" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(v => !v)} title="修改目的地">
+        <Icon name="pin" /> {city} <Icon name="caretDown" />
       </button>
-      <button type="button" className="cc-chip" onClick={() => setOpen(v => !v)} title="修改日期">
-        <Icon name="calendar" /> {dateText}
+      <button type="button" className="cc-chip" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(v => !v)} title="修改日期">
+        <Icon name="calendar" /> {dateText} <Icon name="caretDown" />
       </button>
-      <button type="button" className="cc-chip" onClick={() => setOpen(v => !v)} title="修改人数">
-        <Icon name="user" /> {constraints?.travelers || 2}人
+      <button type="button" className="cc-chip" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(v => !v)} title="修改人数">
+        <Icon name="user" /> {constraints?.travelers || 2}人 <Icon name="caretDown" />
       </button>
-      <button type="button" className="cc-chip" onClick={() => setOpen(v => !v)} title="修改预算">
-        <Icon name="ticket" /> {fmtBudget(constraints?.budget?.total)}
+      <button type="button" className="cc-chip" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(v => !v)} title="修改预算">
+        <Icon name="ticket" /> {fmtBudget(constraints?.budget?.total)} <Icon name="caretDown" />
       </button>
-      <button type="button" className="cc-chip" onClick={() => setOpen(v => !v)} title="修改节奏">
-        <Icon name="walk" /> {PACE_OPTIONS.find(p => p.value === paceOf(constraints?.pace))?.label}
+      <button type="button" className="cc-chip" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(v => !v)} title="修改节奏">
+        <Icon name="walk" /> {PACE_OPTIONS.find(p => p.value === paceOf(constraints?.pace))?.label} <Icon name="caretDown" />
       </button>
       {saving && (
         <span className="cc-recalc" role="status">

@@ -10,6 +10,8 @@ import { copyText, toast } from '../lib/toast'
 import { openAmap } from '../lib/nav'
 import { Markdown } from '../lib/markdown'
 import { collectStopQa, pendingStopQa, type QaItem } from './qaModel'
+import { onTabListKeyDown } from '../lib/a11y'
+import { prefersReducedMotion } from '../lib/useMediaQuery'
 
 /**
  * stop 详情视图（docs/07 §5、§6）。
@@ -101,7 +103,7 @@ export function StopDetail({ stop, day, activityId, mobile, readonly, onClose, o
     const id = window.setTimeout(() => {
       const node = host.querySelector<HTMLElement>(`[data-seq="${scrollSeq}"]`)
       if (!node) return
-      node.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      node.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' })
       node.classList.remove('flash-highlight')
       void node.offsetWidth
       node.classList.add('flash-highlight')
@@ -193,13 +195,19 @@ export function StopDetail({ stop, day, activityId, mobile, readonly, onClose, o
         </div>
       </div>
 
-      <div className="sd-tabs" role="tablist" aria-label="地点详情分段">
+      <div
+        className="sd-tabs"
+        role="tablist"
+        aria-label="地点详情分段"
+        onKeyDown={event => onTabListKeyDown(event, index => setTab(TABS[index].id))}
+      >
         {TABS.map(t => (
           <button
             key={t.id}
             type="button"
             role="tab"
             aria-selected={tab === t.id}
+            tabIndex={tab === t.id ? 0 : -1}
             className={tab === t.id ? 'active' : ''}
             onClick={() => setTab(t.id)}
           >

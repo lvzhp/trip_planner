@@ -178,10 +178,23 @@ async function bindNativeShell(): Promise<void> {
 function registerServiceWorker(): void {
   if (!import.meta.env.PROD || runtime.isWeChat || runtime.isNativeApp) return
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
+  // 新 SW 接管后自动刷一次：否则用户会一直看到旧 bundle（卡片没有新交互）
+  let refreshing = false
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (refreshing) return
+    refreshing = true
+    window.location.reload()
+  })
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
-      /* 静态资源路径被改写时允许静默失败 */
-    })
+    navigator.serviceWorker
+      .register('/sw.js', { updateViaCache: 'none' })
+      .then(registration => {
+        // 每次启动都主动检查新 SW：否则旧 shell 可能一直缓存到用户手动清缓存
+        registration.update().catch(() => undefined)
+      })
+      .catch(() => {
+        /* 静态资源路径被改写时允许静默失败 */
+      })
   })
 }
 

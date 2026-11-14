@@ -13,6 +13,10 @@ export type SaleMode =
   | 'lottery_or_reservation'
   | 'onsite_only'
 export type ConflictSeverity = 'error' | 'warning'
+/** 天的生命周期（progressive-plan 02 §2.1） */
+export type DayStatus = 'skeleton' | 'proposed' | 'confirmed'
+export type TripStatus = 'planning' | 'complete'
+export type PlanFlow = 'legacy' | 'progressive'
 export type Pace = 'relaxed' | 'normal' | 'intense'
 export type EventType =
   | 'thinking'
@@ -25,6 +29,14 @@ export type EventType =
   | 'route'
   /** 子 Agent 运行进度：started / step / finished（独立页面实时展示） */
   | 'subagent'
+  /** 天确认成功（progressive-plan 02 §8） */
+  | 'day_confirmed'
+  /** 系统消息：确认回执 / REST 直改降级提示 */
+  | 'system_message'
+  /** 攻略抓取状态（03 §7 / 04 §6） */
+  | 'guide_fetched'
+  /** 对话内路线预览卡（1–4 个 tab + 小地图） */
+  | 'route_preview'
 
 export interface PoiRef {
   name: string
@@ -216,6 +228,12 @@ export interface Day {
   theme?: string | null
   rhythm: Rhythm
   stops: Stop[]
+  /** 生命周期：缺省 = confirmed（旧数据） */
+  status?: DayStatus
+  /** agent 提交 proposed 时预写的取舍说明；确认后搬进 decisionLog */
+  confirmMemo?: string | null
+  /** 骨架阶段的过夜地（区域名）；填充后以 stay 活动为准，这里保留展示 */
+  overnight?: string | null
 }
 
 export interface Budget {
@@ -272,6 +290,84 @@ export interface Revision {
   createdAt?: string | null
 }
 
+export interface DecisionEntry {
+  seq: number
+  dayIndex?: number | null
+  kind: 'confirm' | 'preference' | 'replan'
+  text: string
+  turnId?: string | null
+  createdAt: string
+}
+
+/** S1.5 候选景点（progressive-plan 06）：结构化候选池，不是行程内容。 */
+export interface SpotCandidate {
+  candidateId: string
+  name: string
+  region?: string | null
+  city?: string | null
+  amapPoiId?: string | null
+  lng?: number | null
+  lat?: number | null
+  /** 一句话理由（来自调研/检索） */
+  why?: string | null
+  suggestedHours?: number | null
+  tags: string[]
+  sourceRefs: string[]
+  origin: 'research' | 'user'
+  needsVerification: boolean
+}
+
+export interface SpotSelection {
+  selectedIds: string[]
+  /** 用户在卡上补充的候选外景点 / 特殊要求 */
+  requirements: string[]
+  updatedAt?: string | null
+}
+
+/** 对话内路线预览（preview_routes / route_preview 事件）：不写 Trip。 */
+export interface PreviewStop {
+  stopId?: string | null
+  name: string
+  lng: number
+  lat: number
+  dayIndex?: number | null
+  selected?: boolean
+  note?: string | null
+}
+
+export interface PreviewLeg {
+  fromName: string
+  toName: string
+  mode: 'drive' | 'walk' | 'transit' | string
+  minutes?: number | null
+  distanceKm?: number | null
+  /** 真实道路几何 [[lng, lat], ...]；取不到时服务端会给两点直线 */
+  polyline?: [number, number][] | null
+  sourceRef?: string | null
+  note?: string | null
+}
+
+export interface RoutePreviewOption {
+  optionId: string
+  label: string
+  subtitle?: string | null
+  recommended?: boolean
+  stops: PreviewStop[]
+  legs: PreviewLeg[]
+  totalMinutes?: number | null
+  totalDistanceKm?: number | null
+  warnings?: string[]
+}
+
+export interface RoutePreview {
+  previewId: string
+  title: string
+  intro?: string | null
+  note?: string | null
+  options: RoutePreviewOption[]
+  createdAt?: string | null
+}
+
 export interface Trip {
   tripId: string
   title?: string | null
@@ -281,6 +377,98 @@ export interface Trip {
   revisionLog: Revision[]
   createdAt?: string | null
   updatedAt?: string | null
+  status?: TripStatus
+  skeletonConfirmed?: boolean
+  decisionLog?: DecisionEntry[]
+  planFlow?: PlanFlow
+  /** S1.5：调研后的候选景点池 / 用户勾选 / 是否锁定 */
+  spotCandidates?: SpotCandidate[]
+  spotSelection?: SpotSelection
+  spotsConfirmed?: boolean
+  lockedSpotIds?: string[]
+}
+
+export interface Progress {
+  confirmed: number
+  total: number
+}
+
+/** 骨架编辑器提交的一天（拖动/删除/新增/每天要求） */
+export interface SkeletonDayEdit {
+  dayIndex?: number | null
+  date?: string | null
+  theme?: string | null
+  overnight?: string | null
+  anchors: string[]
+  requirement?: string | null
+}
+
+export interface SkeletonEditRequest {
+  days: SkeletonDayEdit[]
+  note?: string | null
+}
+
+/** `PATCH /trips/{id}/days/{n}/confirm` 的返回（02 §8） */
+export interface ConfirmDayResult {
+  ok: boolean
+  dayIndex: number
+  dayStatus: DayStatus
+  progress: Progress
+  tripStatus: TripStatus
+  nextSkeletonDay?: number | null
+  nextUnconfirmedDay?: number | null
+  autoAdvance: boolean
+  finalCheck?: FinalCheck | null
+  trip?: Trip
+  derived?: Derived
+}
+
+export interface FinalCheck {
+  ok: boolean
+  errors: Conflict[]
+  warnings: Conflict[]
+}
+
+/** 409 冲突回显（confirm 端点） */
+export interface ConfirmDayConflict {
+  ok: false
+  reason: 'not_proposed' | 'validation'
+  message: string
+  conflicts: Conflict[]
+  progress?: Progress
+  dayStatus?: DayStatus | null
+}
+
+export interface GuideFetchedItem {
+  url: string
+  title?: string | null
+  publishedAt?: string | null
+  author?: string | null
+  snippet?: string | null
+  chunkCount: number
+  commentCount?: number
+  commentTotal?: number | null
+  parentRef?: string | null
+  status: string
+}
+
+export interface GuideFetchFailure {
+  url: string
+  reason: string
+  message: string
+  suggestion: string
+}
+
+export interface GuideFetchedPayload {
+  status: 'started' | 'done' | 'failed' | 'pasted'
+  urls?: string[]
+  count?: number
+  fetched?: GuideFetchedItem[]
+  failed?: GuideFetchFailure[]
+  /** 超过单批上限、本轮没读的链接；明确提示用户再发一次 */
+  skipped?: string[]
+  summary?: string
+  error?: string
 }
 
 export interface Conflict {
@@ -347,6 +535,8 @@ export interface Derived {
   bookingTimeline: BookingItem[]
   budgetSummary: BudgetSummary
   conflicts: Conflict[]
+  /** 天级状态汇总（progressive-plan 02 §3） */
+  perDayStatus?: Record<string, DayStatus>
   ok: boolean
   today: string
 }
@@ -369,6 +559,8 @@ export interface AskUserQuestion {
 export interface AskUser {
   askId?: string | null
   intro?: string | null
+  /** opening / outline / skeleton / spots / spots_lock / conflict / other */
+  purpose?: 'opening' | 'outline' | 'skeleton' | 'spots' | 'spots_lock' | 'conflict' | 'other'
   questions: AskUserQuestion[]
   allowNote: boolean
   allowSkip: boolean
@@ -423,6 +615,14 @@ export interface TripSummary {
   errorCount: number
   warningCount: number
   done: boolean
+  /** 规划进度（04 §5）：列表页显示「规划中 3/8 · 已完成」 */
+  tripStatus?: TripStatus
+  confirmedDays?: number
+  skeletonConfirmed?: boolean
+  /** S1.5 景点确认（progressive-plan 06） */
+  spotsConfirmed?: boolean
+  spotCandidates?: number
+  spotsSelected?: number
   routePoints?: [number, number][]
 }
 
@@ -457,6 +657,8 @@ export interface AppConfig {
   demoToday: string
   defaultModel: { provider: string; model: string }
   providers: ProviderGroup[]
+  /** 单批攻略链接上限（后端 GUIDE_MAX_URLS；前端「参考攻略」卡跟随） */
+  guideMaxUrls?: number
   readonlyShare?: boolean
 }
 
@@ -639,7 +841,7 @@ export interface CandidatePlace {
   lng?: number | null
   city?: string | null
   address?: string | null
-  source: 'chat' | 'search' | 'nearby' | 'import' | 'saved'
+  source: 'chat' | 'search' | 'nearby' | 'import' | 'saved' | 'spots'
   rating?: number | null
   priceLevel?: number | null
   added?: boolean

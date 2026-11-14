@@ -6,6 +6,7 @@ import { usePlaceStore } from '../stores/placeStore'
 import { Icon } from '../lib/icons'
 import { toast } from '../lib/toast'
 import { focusPlaceOnMap, fitMapView } from '../lib/mapBridge'
+import { focusFirst, onMenuKeyDown } from '../lib/a11y'
 import { ConstraintsChips } from './ConstraintsChips'
 import type { MapLayers } from '../types'
 
@@ -44,7 +45,10 @@ export function MapToolbar({ viewCenter }: { viewCenter: () => { lng: number; la
   const routeLegs = useTripStore(s => s.routeLegs)
   const hasAmapRoutes = routeLegs.some(leg => leg.source === 'amap')
   const [addOpen, setAddOpen] = useState(false)
+  const [fabOpen, setFabOpen] = useState(true)
   const [nearbyBusy, setNearbyBusy] = useState<string | null>(null)
+  const addFabRef = useRef<HTMLButtonElement>(null)
+  const addRingRef = useRef<HTMLDivElement>(null)
   const cycleTimer = useRef<number[]>([])
 
   const stops = useMemo(() => (trip?.days || []).reduce((sum, day) => sum + day.stops.length, 0), [trip?.days])
@@ -54,6 +58,12 @@ export function MapToolbar({ viewCenter }: { viewCenter: () => { lng: number; la
   useEffect(() => () => {
     cycleTimer.current.forEach(id => window.clearTimeout(id))
   }, [])
+
+  // 键盘打开「在地图加地点」时把焦点送进第一项，方向键/Esc 才接得上。
+  useEffect(() => {
+    if (!addOpen) return
+    focusFirst(addRingRef.current)
+  }, [addOpen])
 
   const cycleHighlight = (reverse: boolean) => {
     const ids = highlight.poiIds.slice(0, 20)
@@ -213,6 +223,21 @@ export function MapToolbar({ viewCenter }: { viewCenter: () => { lng: number; la
       </div>
 
       <div className="map-fab-stack">
+        {fabOpen ? (
+          <>
+            <button
+              type="button"
+              className="map-fab"
+              title="收起地图工具"
+              aria-label="收起地图工具"
+              onClick={() => {
+                setFabOpen(false)
+                setAddOpen(false)
+              }}
+            >
+              <Icon name="x" />
+            </button>
+
         <button
           type="button"
           className="map-fab"
@@ -245,9 +270,11 @@ export function MapToolbar({ viewCenter }: { viewCenter: () => { lng: number; la
         </button>
         <div className="map-fab-add">
           <button
+            ref={addFabRef}
             type="button"
             className={`map-fab primary${addOpen ? ' open' : ''}`}
             aria-label="在地图加地点"
+            aria-haspopup="menu"
             aria-expanded={addOpen}
             onClick={() => setAddOpen(value => !value)}
           >
@@ -256,7 +283,18 @@ export function MapToolbar({ viewCenter }: { viewCenter: () => { lng: number; la
           {addOpen && (
             <>
               <span className="map-fab-scrim" role="presentation" onClick={() => setAddOpen(false)} />
-              <div className="add-ring" role="menu" aria-label="选择附近分类">
+              <div
+                className="add-ring"
+                role="menu"
+                aria-label="选择附近分类"
+                ref={addRingRef}
+                onKeyDown={event =>
+                  onMenuKeyDown(event, () => {
+                    setAddOpen(false)
+                    addFabRef.current?.focus()
+                  })
+                }
+              >
                 <div className="ar-title">在附近找</div>
                 <div className="ar-items">
                   {CATEGORY_RING.map(item => (
@@ -265,7 +303,10 @@ export function MapToolbar({ viewCenter }: { viewCenter: () => { lng: number; la
                       type="button"
                       role="menuitem"
                       disabled={!!nearbyBusy}
-                      onClick={() => void searchNearby(item.kind)}
+                      onClick={() => {
+                        addFabRef.current?.focus()
+                        void searchNearby(item.kind)
+                      }}
                     >
                       {nearbyBusy === item.kind ? <span className="spinner spinner-xs" /> : <span>{item.icon}</span>}
                       <em>{item.label}</em>
@@ -277,6 +318,18 @@ export function MapToolbar({ viewCenter }: { viewCenter: () => { lng: number; la
             </>
           )}
         </div>
+          </>
+        ) : (
+          <button
+            type="button"
+            className="map-fab"
+            title="展开地图工具"
+            aria-label="展开地图工具"
+            onClick={() => setFabOpen(true)}
+          >
+            <Icon name="layers" />
+          </button>
+        )}
       </div>
     </>
   )

@@ -44,7 +44,7 @@
 
   /* horizontal rail */
   .od-rail { display: flex; gap: var(--od-gap, 8px); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
-             padding-inline: var(--od-rail-pad, 16px); scroll-padding-inline: var(--od-rail-pad, 16px); }
+             padding-inline: var(--od-rail-pad, var(--sp-4)); scroll-padding-inline: var(--od-rail-pad, var(--sp-4)); }
   .od-rail::-webkit-scrollbar { display: none; }
   :where(.od-rail) > :where(*) { flex: none; scroll-snap-align: start; }
   :where(.od-rail) > :where(:last-child) { margin-inline-end: var(--od-rail-pad, 16px); }
@@ -94,7 +94,9 @@ button {
 }
 
 a { color: var(--primary); text-decoration: none; }
-a:hover { text-decoration: underline; }
+@media (hover: hover) {
+  a:hover { text-decoration: underline; }
+}
 
 input, textarea, select { font: inherit; color: inherit; }
 

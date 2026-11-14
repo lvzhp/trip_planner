@@ -5,6 +5,7 @@ import { useUiStore } from '../stores/uiStore'
 import type { CandidatePlace, PlaceDetail, PlaceSegment } from '../types'
 import { focusPlaceOnMap } from './mapBridge'
 import { isTouchSurface } from './placeMeta'
+import { toast } from './toast'
 
 /** chip / 浮卡 / 候选点 / 收藏共用的地点动作：定位、加入、移出、确认位置。 */
 export function usePlaceActions() {
@@ -116,6 +117,11 @@ export function usePlaceActions() {
   const addCandidate = useCallback(
     async (candidate: CandidatePlace, dayIndex?: number): Promise<string | null> => {
       if (readonly) return null
+      // S1.5 还没有任何一天：候选点只能先在卡片里勾选，不能直接落到某天
+      if (!(trip?.days.length || 0)) {
+        toast('先锁定景点清单；进入路线/骨架后，才能把地点加入某一天', 'info')
+        return null
+      }
       const state = useUiStore.getState()
       const day = dayIndex ?? defaultDay()
       state.setPendingAdd(candidate.poiId, true)
@@ -130,7 +136,7 @@ export function usePlaceActions() {
         state.setPendingAdd(candidate.poiId, false)
       }
     },
-    [addPlace, defaultDay, readonly],
+    [addPlace, defaultDay, readonly, trip?.days.length],
   )
 
   /** 浮卡「加入第 N 天」：地点来自 trip 时不会再走插入分支。 */

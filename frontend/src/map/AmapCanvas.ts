@@ -4,10 +4,12 @@
    workbench (selection, day filter, diff highlighting) is transport-agnostic. */
 
 import AMapLoader from '@amap/amap-jsapi-loader'
-import type { CandidatePlace, DiffEntry, FlightDetail, MapLayers, RouteLeg, SavedPlace, Stop, Trip } from '../types'
+import type {
+  DayStatus, CandidatePlace, DiffEntry, FlightDetail, MapLayers, RouteLeg, SavedPlace, Stop, Trip } from '../types'
 import type { MapController } from './controller'
 import { shortName } from '../lib/format'
 import { placeIcon } from '../lib/placeMeta'
+import { prefersReducedMotion } from '../lib/useMediaQuery'
 import { clusterCandidates, firstLocated } from './layers/candidates'
 import { legLabel } from './layers/routeLabel'
 
@@ -37,6 +39,7 @@ const DAY_COLORS: Record<number, string> = {
 
 interface MapStop extends Stop {
   dayIndex: number
+  dayStatus?: DayStatus
 }
 
 export class AmapCanvas implements MapController {
@@ -48,6 +51,7 @@ export class AmapCanvas implements MapController {
   private stops: MapStop[] = []
   private markers = new Map<string, any>()
   private overlaysByDay = new Map<number, any[]>()
+  private dayStatus = new Map<number, DayStatus>()
   private waypoints: any[] = []
   private selectedDay: number | 'all' = 'all'
   private selectedStop: string | null = null
@@ -117,8 +121,12 @@ export class AmapCanvas implements MapController {
     }
     this._clearAll()
     this.stops = []
+    this.dayStatus.clear()
     for (const day of trip.days) {
-      for (const stop of day.stops) this.stops.push({ ...stop, dayIndex: day.dayIndex })
+      this.dayStatus.set(day.dayIndex, day.status || 'confirmed')
+      for (const stop of day.stops) {
+        this.stops.push({ ...stop, dayIndex: day.dayIndex, dayStatus: day.status || 'confirmed' })
+      }
     }
     for (const day of trip.days) this._renderDay(day.dayIndex)
     this._renderWaypoints(trip)
@@ -136,7 +144,13 @@ export class AmapCanvas implements MapController {
       return
     }
     const next = new Map<string, MapStop>()
-    for (const day of trip.days) for (const stop of day.stops) next.set(stop.stopId, { ...stop, dayIndex: day.dayIndex })
+    this.dayStatus.clear()
+    for (const day of trip.days) {
+      this.dayStatus.set(day.dayIndex, day.status || 'confirmed')
+      for (const stop of day.stops) {
+        next.set(stop.stopId, { ...stop, dayIndex: day.dayIndex, dayStatus: day.status || 'confirmed' })
+      }
+    }
     for (const [id, marker] of this.markers) {
       if (!next.has(id)) {
         this.map.remove(marker)
@@ -218,10 +232,11 @@ export class AmapCanvas implements MapController {
     const existing = this.markers.get(stop.stopId)
     if (existing) this.map.remove(existing)
     const color = DAY_COLORS[((stop.dayIndex - 1) % 12) + 1]
+    const status = stop.dayStatus || this.dayStatus.get(stop.dayIndex) || 'confirmed'
     const content = document.createElement('div')
-    content.className = 'amap-pin-wrap'
+    content.className = `amap-pin-wrap status-${status}`
     content.innerHTML = `
-      <div class="amap-pin" style="--day-color:${color}">
+      <div class="amap-pin status-${status}" style="--day-color:${color}">
         <span class="amap-num">${stop.seq}</span>
         <span class="amap-name">${escapeHtml(shortName(stop.poi.name))}</span>
         <span class="amap-diff" style="display:none"></span>
@@ -257,6 +272,9 @@ export class AmapCanvas implements MapController {
 
   private _routeBetween(a: MapStop, b: MapStop, dayIndex: number): any[] {
     if (!a.poi.lng || !a.poi.lat || !b.poi.lng || !b.poi.lat) return []
+    const status = this.dayStatus.get(dayIndex) || 'confirmed'
+    const statusColor = status === 'proposed' ? '#D97706' : status === 'skeleton' ? '#94A3B8' : null
+    const statusDash = status === 'proposed' ? [8, 6] : status === 'skeleton' ? [3, 7] : null
     const first = b.activities[0]
     let mode = 'city'
     let meta: any = null
@@ -310,11 +328,11 @@ export class AmapCanvas implements MapController {
       overlays.push(casing)
       const polyline = new this.AMap.Polyline({
         path: geometry,
-        strokeColor: roadColor,
+        strokeColor: statusColor || roadColor,
         strokeWeight: 5,
-        strokeOpacity: 0.96,
-        strokeStyle: roadDash ? 'dashed' : 'solid',
-        strokeDasharray: roadDash || undefined,
+        strokeOpacity: statusColor ? 0.9 : 0.96,
+        strokeStyle: statusColor || roadDash ? 'dashed' : 'solid',
+        strokeDasharray: statusDash || roadDash || undefined,
         lineJoin: 'round',
         lineCap: 'round',
         showDir: true,
@@ -359,10 +377,10 @@ export class AmapCanvas implements MapController {
     }
     const polyline = new this.AMap.Polyline({
       path: [[a.poi.lng, a.poi.lat], [b.poi.lng, b.poi.lat]],
-      strokeColor: style.color,
+      strokeColor: statusColor || style.color,
       strokeWeight: mode === 'city' ? 2 : 2.5,
-      strokeStyle: style.dash ? 'dashed' : 'solid',
-      strokeDasharray: style.dash,
+      strokeStyle: statusColor || style.dash ? 'dashed' : 'solid',
+      strokeDasharray: statusDash || style.dash,
       lineJoin: 'round',
       showDir: true,
       dirColor: style.color,
@@ -777,11 +795,21 @@ export class AmapCanvas implements MapController {
     return { lng: center.getLng(), lat: center.getLat() }
   }
 
+  /**
+   * 减少动效时让 AMap 直接跳转而不过场：第三参是本项目沿用的「立即执行」布尔
+   * （panBy 的 animate 参数同理）。若 SDK 版本忽略该参数，行为与改动前一致。
+   */
+  private _setZoomAndCenter(zoom: number, center: number[]) {
+    if (!this.map) return
+    if (prefersReducedMotion()) this.map.setZoomAndCenter(zoom, center, true)
+    else this.map.setZoomAndCenter(zoom, center)
+  }
+
   focusPlace(poiId: string, opts: { zoom?: number } = {}) {
     if (!this.map) return
     const place = this._locatePlace(poiId)
     if (!place) return
-    this.map.setZoomAndCenter(Math.max(14, Math.min(17, opts.zoom ?? 14)), [place.lng, place.lat])
+    this._setZoomAndCenter(Math.max(14, Math.min(17, opts.zoom ?? 14)), [place.lng, place.lat])
   }
 
   fitView(day: number | 'all' | null) {
@@ -790,6 +818,18 @@ export class AmapCanvas implements MapController {
       .filter(s => (day === 'all' || day == null ? true : s.dayIndex === day))
       .filter(s => s.poi.lng && s.poi.lat)
     if (!pts.length) return
+    if (pts.length === 1) {
+      // 单点取景会一路放大到街道级，只剩一片绿地：压到城市级（与 Leaflet 适配器一致）
+      const only = pts[0]
+      const center = [only.poi.lng as number, only.poi.lat as number]
+      if (typeof this.map.setZoomAndCenter === 'function') {
+        this._setZoomAndCenter(10, center)
+      } else {
+        this.map.setZoom?.(10)
+        this.map.setCenter?.(center)
+      }
+      return
+    }
     const lngs = pts.map(s => s.poi.lng as number)
     const lats = pts.map(s => s.poi.lat as number)
     const bounds = new this.AMap.Bounds(
@@ -826,13 +866,13 @@ export class AmapCanvas implements MapController {
     const lift = Math.round(Math.min(this.bottomInset * 1.15, this.container.clientHeight * 0.68))
     const shift = Math.round(this.rightInset * 0.55)
     if ((lift > 0 || shift > 0) && typeof this.map.panBy === 'function') {
-      this.map.panBy(-shift, -lift, true)
+      this.map.panBy(-shift, -lift, !prefersReducedMotion())
     }
     this._applyRouteLabelVisibility()
     // 若地图因容器隐藏等原因没尺寸，setFitView 仍然会失败；此时用一次中心兜底。
     const center = this.map.getCenter?.()
     if (!center || Math.abs(center.getLng() - (Math.min(...lngs) + Math.max(...lngs)) / 2) > 30) {
-      this.map.setZoomAndCenter(6, [(Math.min(...lngs) + Math.max(...lngs)) / 2, (Math.min(...lats) + Math.max(...lats)) / 2])
+      this._setZoomAndCenter(6, [(Math.min(...lngs) + Math.max(...lngs)) / 2, (Math.min(...lats) + Math.max(...lats)) / 2])
     }
   }
 
@@ -854,7 +894,7 @@ export class AmapCanvas implements MapController {
     if (!this.map) return
     const stop = this.stops.find(s => s.stopId === stopId)
     if (!stop?.poi.lng || !stop.poi.lat) return
-    this.map.setZoomAndCenter(Math.max(8, this.map.getZoom()), [stop.poi.lng, stop.poi.lat])
+    this._setZoomAndCenter(Math.max(8, this.map.getZoom()), [stop.poi.lng, stop.poi.lat])
   }
 
   selectStop(stopId: string | null, fromMap = false) {
@@ -890,6 +930,14 @@ export class AmapCanvas implements MapController {
 
   setRightInset(px: number) {
     this.rightInset = Math.max(0, px)
+  }
+
+  resize() {
+    try {
+      this.map?.resize?.()
+    } catch {
+      /* 旧版高德无 resize */
+    }
   }
 
   setBottomInset(px: number) {

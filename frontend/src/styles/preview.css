@@ -5,19 +5,19 @@
   background:
     radial-gradient(1100px 520px at 18% -10%, color-mix(in srgb, var(--primary) 9%, transparent), transparent 65%),
     var(--surface);
-  padding: 24px 28px 64px;
+  padding: var(--sp-6) var(--sp-7) 64px;
 }
 .preview-head {
   max-width: 1180px;
-  margin: 0 auto 18px;
+  margin: 0 auto var(--sp-4h);
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--sp-4);
 }
 .preview-brand {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   font-weight: 700;
   color: var(--text);
   text-decoration: none;
@@ -26,7 +26,7 @@
 .preview-brand .logo {
   width: 30px;
   height: 30px;
-  border-radius: 8px;
+  border-radius: var(--r-3);
   background: var(--primary);
   color: #fff;
   display: inline-flex;
@@ -45,7 +45,7 @@
   letter-spacing: -0.01em;
 }
 .preview-head-main p {
-  margin: 2px 0 0;
+  margin: var(--sp-0) 0 0;
   font-size: var(--fs-12);
   color: var(--text-muted);
 }
@@ -56,12 +56,12 @@
 
 .preview-toolbar {
   max-width: 1180px;
-  margin: 0 auto 16px;
+  margin: 0 auto var(--sp-4);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 10px;
+  gap: var(--sp-4);
+  padding: var(--sp-2h);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   background: color-mix(in srgb, var(--bg) 88%, transparent);
@@ -69,7 +69,7 @@
 }
 .preview-modes {
   display: flex;
-  gap: 4px;
+  gap: var(--sp-1);
   min-width: 0;
 }
 .preview-modes button {
@@ -77,14 +77,16 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 1px;
-  padding: 7px 12px;
+  padding: 7px var(--sp-3);
   border-radius: var(--r-md);
   color: var(--text-muted);
   text-align: left;
   transition: background var(--dur-fast), color var(--dur-fast);
 }
-.preview-modes button:hover {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .preview-modes button:hover {
+    background: var(--surface-2);
+  }
 }
 .preview-modes button strong {
   font-size: var(--fs-13);
@@ -105,7 +107,7 @@
 .preview-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   flex: none;
 }
 .preview-actions .btn {
@@ -115,14 +117,14 @@
 .preview-select {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-1h);
   font-size: var(--fs-12);
   color: var(--text-faint);
 }
 .preview-select select {
   max-width: 220px;
   height: 30px;
-  padding: 0 8px;
+  padding: 0 var(--sp-2);
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
   background: var(--bg);
@@ -131,8 +133,8 @@
 }
 .preview-error {
   max-width: 1180px;
-  margin: 0 auto 12px;
-  padding: 10px 14px;
+  margin: 0 auto var(--sp-3);
+  padding: var(--sp-2h) var(--sp-3h);
   border-radius: var(--r-md);
   border: 1px solid color-mix(in srgb, var(--error) 30%, var(--border));
   background: var(--error-100);
@@ -157,7 +159,7 @@
 .device-shell {
   width: 390px;
   height: 844px;
-  padding: 10px;
+  padding: var(--sp-2h);
   border-radius: 54px;
   background: linear-gradient(160deg, #2a3239, #0b0f12 40%, #171d22);
   box-shadow:
@@ -175,7 +177,7 @@
   transform: translateX(-50%);
   width: 92px;
   height: 24px;
-  border-radius: 0 0 16px 16px;
+  border-radius: 0 0 var(--r-xl) var(--r-xl);
   background: #070a0d;
   z-index: 3;
   pointer-events: none;
@@ -204,7 +206,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: var(--sp-2h);
   color: var(--text-muted);
   font-size: var(--fs-13);
 }
@@ -212,8 +214,8 @@
   display: flex;
   align-items: baseline;
   justify-content: center;
-  gap: 8px;
-  padding: 14px 0 0;
+  gap: var(--sp-2);
+  padding: var(--sp-3h) 0 0;
   color: var(--text-faint);
   font-size: var(--fs-11);
   text-align: center;
@@ -227,7 +229,7 @@
 .app-statusbar {
   flex: none;
   height: 44px;
-  padding: 5px 22px 0;
+  padding: 5px var(--sp-5h) 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -302,7 +304,7 @@
   transform: translateX(-50%);
   width: 124px;
   height: 4px;
-  border-radius: 99px;
+  border-radius: var(--r-full);
   background: color-mix(in srgb, var(--text) 55%, transparent);
   z-index: 4;
   pointer-events: none;
@@ -312,10 +314,10 @@
 .wechat-navbar {
   flex: none;
   height: 46px;
-  padding: 0 10px;
+  padding: 0 var(--sp-2h);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   background: #ededed;
   color: #111;
   border-bottom: 1px solid rgba(0, 0, 0, 0.06);
@@ -347,9 +349,9 @@
   align-items: center;
   gap: 5px;
   height: 28px;
-  padding: 0 8px;
+  padding: 0 var(--sp-2);
   border: 1px solid rgba(0, 0, 0, 0.16);
-  border-radius: 99px;
+  border-radius: var(--r-full);
   font-size: 12px;
   line-height: 1;
   background: rgba(255, 255, 255, 0.6);
@@ -378,14 +380,14 @@
   height: 38px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 12px;
+  gap: var(--sp-2h);
+  padding: 0 var(--sp-3);
   background: var(--surface-2);
   border-bottom: 1px solid var(--border);
 }
 .br-dots {
   display: inline-flex;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 .br-dots i {
   width: 7px;
@@ -397,14 +399,14 @@
   flex: 1 1 auto;
   min-width: 0;
   height: 24px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--bg);
   border: 1px solid var(--border);
   color: var(--text-faint);
   font-size: 11px;
   display: flex;
   align-items: center;
-  padding: 0 10px;
+  padding: 0 var(--sp-2h);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -414,19 +416,19 @@
 .preview-notes {
   width: 360px;
   max-width: 100%;
-  padding: 22px;
+  padding: var(--sp-5h);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   background: var(--bg);
   box-shadow: var(--shadow-sm);
-  margin-top: 24px;
+  margin-top: var(--sp-6);
 }
 .preview-notes h2 {
   font-size: var(--fs-16);
-  margin-bottom: 12px;
+  margin-bottom: var(--sp-3);
 }
 .preview-notes ol {
-  margin: 0 0 14px;
+  margin: 0 0 var(--sp-3h);
   padding-left: 1.25em;
   color: var(--text-muted);
   font-size: var(--fs-12);
@@ -441,7 +443,7 @@
 .preview-notes code,
 .preview-note-card code {
   font-size: 11px;
-  padding: 1px 4px;
+  padding: 1px var(--sp-1);
   border-radius: 3px;
   background: var(--surface-2);
   color: var(--primary);
@@ -450,7 +452,7 @@
   display: flex;
   gap: 9px;
   align-items: flex-start;
-  padding: 12px;
+  padding: var(--sp-3);
   border-radius: var(--r-md);
   background: color-mix(in srgb, var(--info) 6%, var(--bg));
   border: 1px solid color-mix(in srgb, var(--info) 20%, var(--border));
@@ -474,8 +476,8 @@
 }
 .preview-links {
   display: flex;
-  gap: 8px;
-  margin-top: 14px;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3h);
 }
 .preview-links .btn {
   text-decoration: none;
@@ -483,7 +485,7 @@
 
 @media (max-width: 1100px) {
   .preview-stage {
-    gap: 24px;
+    gap: var(--sp-6);
   }
   .device {
     zoom: 0.72;
@@ -494,11 +496,11 @@
 }
 @media (max-width: 900px) {
   .preview-page {
-    padding: 16px 12px 48px;
+    padding: var(--sp-4) var(--sp-3) 48px;
   }
   .preview-head {
     flex-wrap: wrap;
-    gap: 10px;
+    gap: var(--sp-2h);
   }
   .preview-head > .btn {
     margin-left: auto;
@@ -506,7 +508,7 @@
   .preview-toolbar {
     flex-direction: column;
     align-items: stretch;
-    gap: 10px;
+    gap: var(--sp-2h);
   }
   .preview-modes button span {
     display: none;

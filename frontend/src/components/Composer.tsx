@@ -1,5 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { useUiStore } from '../stores/uiStore'
+import { useSpeechRecognition } from '../lib/speech'
+import { toast } from '../lib/toast'
 import { useTripStore } from '../stores/tripStore'
 import { Icon } from '../lib/icons'
 
@@ -16,19 +18,40 @@ interface Props {
 export const Composer = forwardRef<ComposerHandle | null, Props>(function Composer({ onSend, onSlash }, ref) {
   const [text, setText] = useState('')
   const taRef = useRef<HTMLTextAreaElement>(null)
+  const lastSentRef = useRef<string | null>(null)
   const chips = useUiStore(s => s.composerContext)
+  const pasteMode = useUiStore(s => s.pasteMode)
+  const setPasteMode = useUiStore(s => s.setPasteMode)
   const removeChip = useUiStore(s => s.removeContextTag)
+  const openGuideLinks = useUiStore(s => s.openGuideLinks)
   const placeholder = useUiStore(s => s.composerPlaceholder)
   const focusNonce = useUiStore(s => s.composerFocusNonce)
   const sending = useTripStore(s => s.sending)
+  const sendError = useTripStore(s => s.sendError)
   const stop = useTripStore(s => s.stop)
   const readonly = useTripStore(s => s.readonly)
+
+  const speech = useSpeechRecognition({
+    onFinal: chunk => {
+      setText(prev => (prev ? `${prev}${/[。！？!?，,]$/.test(prev) ? '' : ' '}` : '') + chunk)
+    },
+  })
+
+  const toggleMic = () => {
+    if (!speech.supported) {
+      toast('当前环境不支持语音，直接输入也一样', 'info')
+      return
+    }
+    if (speech.listening) speech.stop()
+    else speech.start()
+  }
 
   const grow = () => {
     const ta = taRef.current
     if (!ta) return
     ta.style.height = 'auto'
-    ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'
+    const max = pasteMode ? 320 : 140
+    ta.style.height = Math.min(ta.scrollHeight, max) + 'px'
   }
 
   useImperativeHandle(ref, () => ({
@@ -47,7 +70,16 @@ export const Composer = forwardRef<ComposerHandle | null, Props>(function Compos
 
   useEffect(() => {
     grow()
-  }, [text])
+  }, [text, pasteMode])
+
+  // 发送失败时把刚清空的内容回填，避免长指令丢失（审计 HIGH）
+  useEffect(() => {
+    if (sendError && lastSentRef.current) {
+      setText(lastSentRef.current)
+      lastSentRef.current = null
+      window.setTimeout(grow, 0)
+    }
+  }, [sendError])
 
   if (readonly) {
     return (
@@ -68,9 +100,11 @@ export const Composer = forwardRef<ComposerHandle | null, Props>(function Compos
         return
       }
     }
+    lastSentRef.current = value
     setText('')
     window.setTimeout(grow, 0)
     onSend(value)
+    if (pasteMode) setPasteMode(false)
   }
 
   return (
@@ -85,10 +119,18 @@ export const Composer = forwardRef<ComposerHandle | null, Props>(function Compos
           </span>
         ))}
       </div>
-      <div className={`composer${sending ? ' disabled' : ''}`}>
+      {pasteMode && (
+        <div className="paste-mode-bar">
+          <Icon name="download" /> 粘贴正文模式
+          <button type="button" className="paste-mode-exit" onClick={() => setPasteMode(false)}>
+            <Icon name="x" /> 退出
+          </button>
+        </div>
+      )}
+      <div className={`composer${sending ? ' disabled' : ''}${pasteMode ? ' paste-mode' : ''}`}>
         <textarea
           ref={taRef}
-          rows={1}
+          rows={pasteMode ? 6 : 1}
           value={text}
           placeholder={placeholder}
           disabled={sending}
@@ -101,6 +143,15 @@ export const Composer = forwardRef<ComposerHandle | null, Props>(function Compos
           }}
         />
         <button
+          className={`composer-mic${speech.listening ? ' listening' : ''}`}
+          type="button"
+          aria-label={speech.listening ? '停止语音输入' : '语音输入'}
+          title={speech.listening ? '停止语音输入' : '语音输入'}
+          onClick={toggleMic}
+        >
+          <Icon name="mic" />
+        </button>
+        <button
           className={`send-btn${sending ? ' stop' : ''}`}
           type="button"
           aria-label={sending ? '停止生成' : '发送'}
@@ -111,6 +162,9 @@ export const Composer = forwardRef<ComposerHandle | null, Props>(function Compos
         </button>
       </div>
       <div className="composer-hint">
+        <button type="button" className="composer-guide-link" onClick={openGuideLinks}>
+          <Icon name="quote" /> 需求 + 攻略
+        </button>
         <span>
           <kbd>Enter</kbd> 发送 · <kbd>Shift+Enter</kbd> 换行
         </span>
@@ -120,12 +174,8 @@ export const Composer = forwardRef<ComposerHandle | null, Props>(function Compos
         <span className="slash-cmd" data-cmd="/booking" onClick={() => onSlash('/booking')}>
           /booking
         </span>
-        <span className="slash-cmd" data-cmd="/conflicts" onClick={() => onSlash('/conflicts')}>
-          /conflicts
-        </span>
-        <span className="slash-cmd" data-cmd="/history" onClick={() => onSlash('/history')}>
-          /history
-        </span>
+        {/* /conflicts 与 /history 不在这里列：顶栏冲突徽标与版本历史抽屉已是它们的可见入口，
+            挤在 380px 的对话栏里会把整行挤成两行小字。 */}
       </div>
     </div>
   )

@@ -4,6 +4,8 @@ import { toast } from '../lib/toast'
 import type {
   AskUserAnswer,
   CandidatePlace,
+  ConfirmDayConflict,
+  ConfirmDayResult,
   Constraints,
   ContextTag,
   Derived,
@@ -12,6 +14,7 @@ import type {
   PlanPatchPayload,
   RouteLeg,
   SseEvent,
+  Stop,
   Trip,
   TripDetail,
 } from '../types'
@@ -37,12 +40,18 @@ interface TripState {
   legsPending: { fromStopId: string; toStopId: string } | null
   /** 重算失败/未覆盖的段（显示「待更新」） */
   legsStale: string[]
+  /** 行程卡「确定」的乐观更新 + 409 冲突回显（04 §3、§9） */
+  confirmingDay: Record<number, boolean>
+  confirmErrors: Record<number, ConfirmDayConflict | null>
+  confirmDay: (dayIndex: number, advance: boolean) => Promise<ConfirmDayResult | null>
   hydrate: (tripId: string, readonly?: boolean) => Promise<void>
   sync: () => Promise<void>
   adoptDetail: (detail: TripDetail) => void
   refreshLegs: () => Promise<void>
   addPlace: (place: CandidatePlace, dayIndex: number, opts?: { silent?: boolean }) => Promise<string | null>
   removeStop: (stopId: string, opts?: { silent?: boolean }) => Promise<boolean>
+  /** S1.5：从景点清单删除一个候选（已锁定会先重新打开清单） */
+  removeSelectedSpot: (candidateId: string) => Promise<boolean>
   reorderDay: (dayIndex: number, stopIds: string[], opts?: { silent?: boolean }) => Promise<boolean>
   updateConstraints: (
     body: {
@@ -123,12 +132,68 @@ export const useTripStore = create<TripState>((set, get) => ({
   routeLegs: [],
   legsPending: null,
   legsStale: [],
+  confirmingDay: {},
+  confirmErrors: {},
+
+  confirmDay: async (dayIndex, advance) => {
+    const { tripId, trip, readonly } = get()
+    if (!tripId || readonly || get().confirmingDay[dayIndex]) return null
+    set(state => ({
+      confirmingDay: { ...state.confirmingDay, [dayIndex]: true },
+      confirmErrors: { ...state.confirmErrors, [dayIndex]: null },
+    }))
+    // 乐观更新：先把这一天画成 confirmed，等 SSE/详情对账
+    const optimistic = trip
+      ? {
+          ...trip,
+          days: trip.days.map(day =>
+            day.dayIndex === dayIndex
+              ? { ...day, status: 'confirmed' as const, confirmMemo: null }
+              : day,
+          ),
+        }
+      : trip
+    if (optimistic) set({ trip: optimistic })
+    try {
+      const result = await api.confirmDay(tripId, dayIndex, advance)
+      if (result.trip && result.derived) {
+        set({ trip: result.trip, derived: result.derived })
+      }
+      // 服务端会自动推进下一天（system-origin turn）：轮询对账直到下一个 proposed 出现
+      if (result.autoAdvance) {
+        void (async () => {
+          for (let attempt = 0; attempt < 40; attempt += 1) {
+            await new Promise(resolve => setTimeout(resolve, 400))
+            const before = get().trip?.days.find(d => d.status === 'proposed')?.dayIndex
+            await get().sync()
+            const after = get().trip?.days.find(d => d.status === 'proposed')?.dayIndex
+            if (after && after !== before) break
+            if (get().trip?.status === 'complete') break
+          }
+        })()
+      }
+      return result
+    } catch (err) {
+      const conflict = (err as any)?.confirmConflict as ConfirmDayConflict | undefined
+      set(state => ({
+        confirmErrors: { ...state.confirmErrors, [dayIndex]: conflict || null },
+        // 回滚乐观更新
+        trip: trip,
+      }))
+      toast(conflict?.message || (err instanceof Error ? err.message : '确认失败'), 'xCircle')
+      return null
+    } finally {
+      set(state => ({ confirmingDay: { ...state.confirmingDay, [dayIndex]: false } }))
+    }
+  },
 
   hydrate: async (tripId, readonly = false) => {
     controller?.abort()
     controller = null
     set({
       tripId,
+      confirmingDay: {},
+      confirmErrors: {},
       loading: true,
       error: null,
       readonly,
@@ -211,6 +276,20 @@ export const useTripStore = create<TripState>((set, get) => ({
     }
   },
 
+  removeSelectedSpot: async candidateId => {
+    const { tripId, readonly } = get()
+    if (!tripId || readonly) return false
+    try {
+      const detail = await api.removeSpotCandidate(tripId, candidateId)
+      get().adoptDetail(detail)
+      toast('已从景点清单删除；确认新版清单后才会重新锁定', 'checkCircle')
+      return true
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '删除景点失败', 'xCircle')
+      return false
+    }
+  },
+
   addPlace: async (place, dayIndex, opts = {}) => {
     const { tripId, trip, readonly } = get()
     if (!tripId || readonly) return null
@@ -245,13 +324,50 @@ export const useTripStore = create<TripState>((set, get) => ({
   },
 
   removeStop: async (stopId, opts = {}) => {
-    const { tripId, readonly } = get()
+    const { tripId, readonly, trip } = get()
     if (!tripId || readonly) return false
+    // 撤销需要被删 stop 的原始信息与所在天（删除后就取不回了）
+    let removed: Stop | null = null
+    let removedDayIndex = 1
+    if (trip) {
+      for (const day of trip.days) {
+        const found = day.stops.find(stop => stop.stopId === stopId)
+        if (found) {
+          removed = found
+          removedDayIndex = day.dayIndex
+          break
+        }
+      }
+    }
+    const removedInfo = removed
     try {
       const detail = await api.deleteStop(tripId, stopId)
       get().adoptDetail(detail)
       void get().refreshLegs()
-      if (!opts.silent) toast('已移出行程', 'info')
+      if (!opts.silent) {
+        toast('已移出行程', 'info', {
+          action: removedInfo
+            ? {
+                label: '撤销',
+                onClick: () =>
+                  void get().addPlace(
+                    {
+                      poiId: removedInfo.poi.amapPoiId || removedInfo.stopId,
+                      name: removedInfo.poi.name,
+                      category: 'place',
+                      lat: removedInfo.poi.lat ?? null,
+                      lng: removedInfo.poi.lng ?? null,
+                      city: removedInfo.poi.city ?? null,
+                      address: removedInfo.poi.address ?? null,
+                      source: 'saved',
+                    },
+                    removedDayIndex,
+                    { silent: true },
+                  ),
+              }
+            : undefined,
+        })
+      }
       return true
     } catch (err) {
       toast(err instanceof Error ? err.message : '移出失败', 'xCircle')
@@ -337,6 +453,20 @@ export const useTripStore = create<TripState>((set, get) => ({
         }
       }
     }
+    if (live && event.type === 'day_confirmed') {
+      const payload = event.payload || {}
+      const dayIndex = Number(payload.dayIndex ?? payload.day_index)
+      const trip = get().trip
+      if (trip && Number.isFinite(dayIndex)) {
+        patch.trip = {
+          ...trip,
+          status: (payload.tripStatus || payload.trip_status || trip.status) as Trip['status'],
+          days: trip.days.map(day =>
+            day.dayIndex === dayIndex ? { ...day, status: 'confirmed' as const } : day,
+          ),
+        }
+      }
+    }
     if (live && event.type === 'route') {
       const payload = event.payload || {}
       if (payload.legId) {
@@ -408,6 +538,8 @@ export const useTripStore = create<TripState>((set, get) => ({
       routeLegs: [],
       legsPending: null,
       legsStale: [],
+      confirmingDay: {},
+      confirmErrors: {},
     }),
 }))
 

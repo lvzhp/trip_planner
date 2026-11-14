@@ -56,7 +56,7 @@ export function analyzeTurns(events: SseEvent[]): Map<string, TurnInfo> {
   for (const ev of events) {
     const turnId = ev.turnId || `seq-${ev.seq}`
     const t = ensure(turnId)
-    if (ev.type === 'plan_patch' || ev.type === 'ask_user') {
+    if (ev.type === 'plan_patch' || ev.type === 'ask_user' || ev.type === 'route_preview') {
       t.kind = 'plan'
     }
     if (ev.type === 'message') {

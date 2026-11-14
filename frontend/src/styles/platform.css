@@ -26,14 +26,6 @@ a,
 [role='button'] {
   -webkit-tap-highlight-color: transparent;
 }
-@media (hover: none) {
-  /* 触屏没有 hover：避免“按下去一直高亮” */
-  .btn:hover,
-  .icon-btn:hover,
-  .trip-card-link:hover .trip-card-body {
-    text-decoration: none;
-  }
-}
 
 /* iOS / WeChat 上输入框 <16px 会触发自动放大 */
 @media (max-width: 767px) {
@@ -41,7 +33,7 @@ a,
     display: none !important;
   }
   .list-topbar {
-    gap: 8px;
+    gap: var(--sp-2);
   }
   input,
   textarea,
@@ -91,7 +83,7 @@ a,
 }
 @media (max-width: 767px) {
   .trip-panel .composer-wrap {
-    padding-bottom: 10px;
+    padding-bottom: var(--sp-2h);
   }
   .settings-modal {
     padding-bottom: var(--safe-bottom);
@@ -146,10 +138,10 @@ a,
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding: calc(16px + var(--safe-top)) 16px calc(16px + var(--safe-bottom));
+  padding: calc(16px + var(--safe-top)) var(--sp-4) calc(16px + var(--safe-bottom));
   background: rgba(8, 13, 17, 0.62);
   backdrop-filter: blur(2px);
-  animation: tp-fade-in 160ms var(--ease, ease);
+  animation: tp-fade-in var(--dur-fast) var(--ease, ease);
 }
 .share-guide-arrow {
   position: absolute;
@@ -158,7 +150,7 @@ a,
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 2px;
+  gap: var(--sp-0);
   color: #fff;
   font-size: 24px;
   font-weight: 800;
@@ -176,9 +168,9 @@ a,
 }
 .share-guide-arrow .sg-dot {
   margin-right: -2px;
-  padding: 2px 8px;
+  padding: var(--sp-0) var(--sp-2);
   border: 1.5px solid rgba(255, 255, 255, 0.8);
-  border-radius: 999px;
+  border-radius: var(--r-full);
   font-size: 14px;
   line-height: 1;
   letter-spacing: 0;
@@ -191,13 +183,13 @@ a,
   border-radius: var(--r-lg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-lg);
-  padding: 18px;
-  animation: tp-sheet-up 220ms var(--ease, ease);
+  padding: var(--sp-4h);
+  animation: tp-sheet-up var(--dur-base) var(--ease, ease);
 }
 .sg-title {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   font-size: var(--fs-16);
   font-weight: 700;
 }
@@ -206,7 +198,7 @@ a,
   color: var(--primary);
 }
 .sg-body {
-  margin: 8px 0 12px;
+  margin: var(--sp-2) 0 var(--sp-3);
   font-size: var(--fs-13);
   color: var(--text-muted);
   line-height: 1.65;
@@ -214,8 +206,8 @@ a,
 .sg-link {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 8px 8px 12px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
   border: 1px solid var(--border);
   background: var(--surface);
   border-radius: var(--r-sm);
@@ -232,16 +224,16 @@ a,
   background: var(--surface);
   border: 1px dashed var(--border-strong);
   border-radius: var(--r-sm);
-  padding: 10px 12px;
+  padding: var(--sp-2h) var(--sp-3);
 }
 .sg-trip {
-  margin-top: 10px;
+  margin-top: var(--sp-2h);
   font-size: var(--fs-12);
   color: var(--text-faint);
 }
 .sg-close {
   width: 100%;
-  margin-top: 14px;
+  margin-top: var(--sp-3h);
 }
 @keyframes tp-fade-in {
   from { opacity: 0; }
@@ -258,10 +250,10 @@ a,
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: calc(12px + var(--safe-top)) 12px calc(12px + var(--safe-bottom));
+  padding: calc(12px + var(--safe-top)) var(--sp-3) calc(12px + var(--safe-bottom));
   background: rgba(8, 13, 17, 0.78);
   backdrop-filter: blur(3px);
-  animation: tp-fade-in 150ms var(--ease, ease);
+  animation: tp-fade-in var(--dur-fast) var(--ease, ease);
 }
 .export-preview {
   display: flex;
@@ -277,8 +269,8 @@ a,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 10px 12px 10px 16px;
+  gap: var(--sp-2);
+  padding: var(--sp-2h) var(--sp-3) var(--sp-2h) var(--sp-4);
   border-bottom: 1px solid var(--border);
   flex: none;
 }
@@ -289,7 +281,8 @@ a,
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding: 10px;
+  overscroll-behavior: contain;
+  padding: var(--sp-2h);
   background: var(--surface-2);
   -webkit-overflow-scrolling: touch;
 }
@@ -302,7 +295,7 @@ a,
 }
 .ep-tip {
   flex: none;
-  padding: 10px 14px calc(10px + var(--safe-bottom));
+  padding: var(--sp-2h) var(--sp-3h) calc(10px + var(--safe-bottom));
   font-size: var(--fs-12);
   color: var(--text-muted);
   text-align: center;

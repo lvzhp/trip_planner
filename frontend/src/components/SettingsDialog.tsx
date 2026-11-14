@@ -90,6 +90,22 @@ export function SettingsDialog() {
       .catch(() => setProfile(null))
   }, [open])
 
+  // Esc 关闭（与其它弹层一致；审计 MEDIUM）
+  // 刻意偏离 ImportDialog 的无条件 Esc：本弹层是「内存草稿 + 显式保存」——
+  // values/secretInputs 是本地 state，只有点「保存并测试」才 write 后端；
+  // API Key 是敏感输入，Esc 误关会吞掉未保存内容，故焦点在输入框内时不关闭。
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      const target = event.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
+      close()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, close])
+
   const toggleProfile = async (field: 'diet' | 'taste', value: string) => {
     if (!profile || profileSaving) return
     const list = profile[field]
@@ -189,7 +205,7 @@ export function SettingsDialog() {
 
   return (
     <>
-      <div className="settings-scrim" onClick={close} />
+      <div className="settings-scrim" role="presentation" onClick={close} />
       <div className="settings-modal" role="dialog" aria-modal="true" aria-label="接入与设置">
         <div className="settings-head">
           <div>
@@ -318,6 +334,27 @@ export function SettingsDialog() {
             </section>
 
             <section className="settings-section">
+              <h3>规划</h3>
+              <div className="settings-grid two">
+                <label>
+                  <span>单次工具超时（秒）</span>
+                  <input
+                    type="number"
+                    min={30}
+                    max={600}
+                    step={10}
+                    value={Number(values.tool_timeout_seconds ?? 120)}
+                    onChange={e => setValue('tool_timeout_seconds', Number(e.target.value) || 120)}
+                  />
+                </label>
+              </div>
+              <div className="settings-note">
+                默认 120 秒。工具/路线预览超过这个时间还没算完时，已返回的结果照常使用；
+                路线预览会用已完成的段出图，未完成段用直线示意并标注「待核实」。
+              </div>
+            </section>
+
+            <section className="settings-section">
               <h3>地图与外部工具</h3>
               <div className="settings-grid two">
                 <label>
@@ -442,15 +479,8 @@ export function SettingsDialog() {
                 <label className="settings-toggle">
                   <input type="checkbox" checked={values.social_digest_enabled === true} onChange={e => setValue('social_digest_enabled', e.target.checked)} />
                   <span>
-                    <strong>允许抓取公开文本平台的攻略线索</strong>
-                    <small>默认关闭；线索永远只算 clue，不能写进票价/渠道/营业时间</small>
-                  </span>
-                </label>
-                <label className="settings-toggle">
-                  <input type="checkbox" checked={values.social_digest_login_enabled === true} onChange={e => setValue('social_digest_login_enabled', e.target.checked)} />
-                  <span>
-                    <strong>同时抓取登录墙平台（小红书/抖音/微博）</strong>
-                    <small>默认关闭；需要自己登录的浏览器档案，且平台协议是否允许未知</small>
+                    <strong>允许检索公开文本平台的攻略线索</strong>
+                    <small>知乎/B站/马蜂窝等；小红书/抖音请把分享链接发到对话里，由服务端读取</small>
                   </span>
                 </label>
               </div>
@@ -458,6 +488,26 @@ export function SettingsDialog() {
                 <span>公开平台列表（逗号分隔）</span>
                 <input value={values.social_digest_platforms || ''} onChange={e => setValue('social_digest_platforms', e.target.value)} placeholder="zhihu,bilibili" />
               </label>
+              <label>
+                <span>单批最多读取攻略链接数</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  step={1}
+                  value={Number(values.guide_max_urls ?? 30)}
+                  onChange={e => {
+                    const next = Number(e.target.value)
+                    if (Number.isFinite(next) && next >= 1 && next <= 100) {
+                      setValue('guide_max_urls', next)
+                    }
+                  }}
+                />
+              </label>
+              <p className="settings-hint">
+                超出这个数字的链接不会静默丢弃：对话里会提示「还有 N 条未读」，再发一次即可。
+                小红书同域请求有间隔，30 条约需 40–60 秒；100 条会给后台更长时间。
+              </p>
             </section>
 
             <section className="settings-section">

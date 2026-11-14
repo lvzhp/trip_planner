@@ -9,6 +9,7 @@ import { useTripStore } from '../stores/tripStore'
 import { toast } from '../lib/toast'
 import { openAmap } from '../lib/nav'
 import { highlightLegOnMap } from '../lib/mapBridge'
+import { focusFirst, onMenuKeyDown } from '../lib/a11y'
 
 /**
  * 行内地点 chip（mindtrip/06 §1）：图标 + 地点名 + 状态徽标。
@@ -34,6 +35,19 @@ export function PlaceChip({ segment }: { segment: PlaceSegment }) {
   const hoverTimer = useRef<number>()
   const longPressTimer = useRef<number>()
   const moved = useRef(false)
+  const mainRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLSpanElement>(null)
+
+  const closeMenu = () => {
+    setMenuOpen(false)
+    mainRef.current?.focus()
+  }
+
+  // 键盘（Shift+F10 / 菜单键）打开菜单后把焦点送进第一项，方向键才接得上。
+  useEffect(() => {
+    if (!menuOpen) return
+    focusFirst(menuRef.current)
+  }, [menuOpen])
 
   const state = segment.missing ? 'missing' : segment.added ? 'added' : segment.hasCoords ? 'candidate' : 'unlocated'
   const label = state === 'missing' ? '该地点已不在行程' : segment.fullName || segment.name
@@ -87,7 +101,7 @@ export function PlaceChip({ segment }: { segment: PlaceSegment }) {
   const dayOptions = (trip?.days || []).slice(0, 6)
 
   const addToDay = async (dayIndex: number) => {
-    setMenuOpen(false)
+    closeMenu()
     if (segment.added) {
       toast(`已在行程里了`, 'info')
       return
@@ -98,6 +112,7 @@ export function PlaceChip({ segment }: { segment: PlaceSegment }) {
   return (
     <span className={`place-chip state-${state}${segment.missing ? ' is-missing' : ''}`} data-poi-id={segment.poiId}>
       <button
+        ref={mainRef}
         type="button"
         className="pc-main"
         aria-pressed={segment.added}
@@ -127,6 +142,11 @@ export function PlaceChip({ segment }: { segment: PlaceSegment }) {
           setMenuOpen(true)
         }}
         onKeyDown={event => {
+          if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+            event.preventDefault()
+            setMenuOpen(true)
+            return
+          }
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault()
             open(event.currentTarget)
@@ -159,7 +179,12 @@ export function PlaceChip({ segment }: { segment: PlaceSegment }) {
       {menuOpen && (
         <>
           <span className="place-chip-scrim" role="presentation" onClick={() => setMenuOpen(false)} />
-          <span className="place-chip-menu" role="menu">
+          <span
+            className="place-chip-menu"
+            role="menu"
+            ref={menuRef}
+            onKeyDown={event => onMenuKeyDown(event, () => closeMenu())}
+          >
             <span className="pcm-head">{segment.name}</span>
             <span className="pcm-group">
               {dayOptions.map(day => (
@@ -172,7 +197,7 @@ export function PlaceChip({ segment }: { segment: PlaceSegment }) {
               type="button"
               role="menuitem"
               onClick={() => {
-                setMenuOpen(false)
+                closeMenu()
                 void toggleSaved({
                   poiId: segment.poiId,
                   name: segment.fullName || segment.name,
@@ -190,7 +215,7 @@ export function PlaceChip({ segment }: { segment: PlaceSegment }) {
               type="button"
               role="menuitem"
               onClick={() => {
-                setMenuOpen(false)
+                closeMenu()
                 if (segment.lat == null || segment.lng == null) {
                   openPlace(segment.poiId, { segment, mode: 'sheet', origin: 'chip' })
                   return
@@ -204,7 +229,7 @@ export function PlaceChip({ segment }: { segment: PlaceSegment }) {
               type="button"
               role="menuitem"
               onClick={() => {
-                setMenuOpen(false)
+                closeMenu()
                 closePlace()
                 openPlace(segment.poiId, { segment, mode: 'popover', origin: 'chip' })
               }}

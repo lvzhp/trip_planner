@@ -27,6 +27,8 @@ export interface MapController {
   addDiffTag: (stopId: string, text: string) => void
   setRightInset: (px: number) => void
   setBottomInset: (px: number) => void
+  /** 容器尺寸变化后让底层地图重算画布（高德不自动跟随 flex 布局） */
+  resize?: () => void
   // ---- mindtrip/06 §3.4、§4.5 ----
   setHighlight: (poiIds: string[]) => void
   focusPlace: (poiId: string, opts?: { zoom?: number }) => void

@@ -5,9 +5,16 @@ import { useUiStore } from '../stores/uiStore'
 import { usePlaceStore } from '../stores/placeStore'
 import { Icon } from '../lib/icons'
 import { toast } from '../lib/toast'
+import { onTabListKeyDown } from '../lib/a11y'
 import type { CandidatePlace, ImportItem, ImportResult } from '../types'
 
 type Mode = 'link' | 'text' | 'images'
+
+const IMPORT_MODES: { key: Mode; label: string }[] = [
+  { key: 'link', label: '链接' },
+  { key: 'text', label: '文本' },
+  { key: 'images', label: '截图 / 拍照' },
+]
 
 /**
  * 链接 / 截图 / 粘贴文本导入（mindtrip/06 §9）+ 拍照识地（P2-2）。
@@ -245,19 +252,21 @@ export function ImportDialog() {
           </button>
         </header>
 
-        <div className="imp-tabs" role="tablist" aria-label="导入方式">
-          {[
-            ['link', '链接'],
-            ['text', '文本'],
-            ['images', '截图 / 拍照'],
-          ].map(([key, label]) => (
+        <div
+          className="imp-tabs"
+          role="tablist"
+          aria-label="导入方式"
+          onKeyDown={event => onTabListKeyDown(event, index => setMode(IMPORT_MODES[index].key))}
+        >
+          {IMPORT_MODES.map(({ key, label }) => (
             <button
               key={key}
               type="button"
               role="tab"
               aria-selected={mode === key}
+              tabIndex={mode === key ? 0 : -1}
               className={mode === key ? 'active' : ''}
-              onClick={() => setMode(key as Mode)}
+              onClick={() => setMode(key)}
             >
               {label}
             </button>

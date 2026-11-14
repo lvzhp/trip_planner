@@ -10,7 +10,10 @@ import type {
   RouteLeg,
   RuntimeSettings,
   AskUserAnswer,
+  ConfirmDayConflict,
+  ConfirmDayResult,
   ContextTag,
+  SkeletonDayEdit,
   ModelSelection,
   SavedPlace,
   SseEvent,
@@ -73,6 +76,43 @@ export const api = {
     request<TripDetail>('/trips', { method: 'POST', body: JSON.stringify({ title }) }),
   renameTrip: (id: string, title: string) =>
     request<TripDetail>(`/trips/${id}`, { method: 'PATCH', body: JSON.stringify({ title }) }),
+  /** 骨架编辑：拖动/删除/新增/每天要求，确定性改写不过 LLM */
+  updateSkeleton: (id: string, body: { days: SkeletonDayEdit[]; note?: string | null }) =>
+    request<TripDetail>(`/trips/${id}/skeleton`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        days: body.days.map(day => ({
+          day_index: day.dayIndex ?? null,
+          date: day.date || null,
+          theme: day.theme || null,
+          overnight: day.overnight || null,
+          anchors: day.anchors || [],
+          requirement: day.requirement || null,
+        })),
+        note: body.note || null,
+      }),
+    }),
+  /** 行程卡「确定」：纯 REST，不过 LLM（progressive-plan 01 §5.1） */
+  confirmDay: async (id: string, dayIndex: number, advance: boolean, note?: string | null) => {
+    const resp = await fetch(
+      `${BASE}/trips/${id}/days/${dayIndex}/confirm?advance=${advance ? 'true' : 'false'}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ note: note || null }),
+      },
+    )
+    const data = await resp.json().catch(() => null)
+    if (!resp.ok) {
+      const conflict = (data || {}) as ConfirmDayConflict
+      conflict.ok = false
+      conflict.reason = conflict.reason || 'validation'
+      conflict.message = conflict.message || `HTTP ${resp.status}`
+      conflict.conflicts = conflict.conflicts || []
+      throw Object.assign(new Error(conflict.message), { confirmConflict: conflict })
+    }
+    return data as ConfirmDayResult
+  },
   eventsAfter: (id: string, afterSeq = 0) =>
     request<{ events: SseEvent[]; lastSeq: number }>(`/trips/${id}/events?after_seq=${afterSeq}`),
   versions: (id: string) =>
@@ -168,6 +208,10 @@ export const api = {
     }),
   deleteStop: (tripId: string, stopId: string) =>
     request<TripDetail>(`/trips/${tripId}/stops/${stopId}`, { method: 'DELETE' }),
+  removeSpotCandidate: (tripId: string, candidateId: string) =>
+    request<TripDetail>(`/trips/${tripId}/spots/${encodeURIComponent(candidateId)}`, {
+      method: 'DELETE',
+    }),
   updateStopPoi: (tripId: string, stopId: string, body: {
     name?: string
     city?: string | null
@@ -308,6 +352,7 @@ export async function streamChat(
       option_ids: a.optionIds,
       note: a.note,
       free_text: a.freeText ?? null,
+      value: a.value ?? null,
     })),
     ask_id: body.askId ?? null,
     model: body.model

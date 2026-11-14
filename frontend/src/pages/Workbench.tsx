@@ -7,6 +7,9 @@ import { useUiStore } from '../stores/uiStore'
 import { useMediaQuery } from '../lib/useMediaQuery'
 import { toast } from '../lib/toast'
 import { Topbar } from '../components/Topbar'
+import { DirectoryRail } from '../components/DirectoryRail'
+import { ChatDrawer } from '../components/ChatDrawer'
+import { ChatDayStrip } from '../components/ChatDayStrip'
 import { ChatPane } from '../components/ChatPane'
 import { TripPanel } from '../components/TripPanel'
 import { MapPane } from '../components/MapPane'
@@ -14,14 +17,16 @@ import { Drawers } from '../components/Drawers'
 import { PlaceCardHost } from '../components/PlaceCardHost'
 import { ItineraryDrawer } from '../components/ItineraryDrawer'
 import { ImportDialog } from '../components/ImportDialog'
+import { GuideLinksDialog } from '../components/GuideLinksDialog'
 import { ThreadPanel } from '../components/ThreadPanel'
 import type { MapController } from '../map/controller'
-import type { ComposerHandle } from '../components/Composer'
+import { Composer, type ComposerHandle } from '../components/Composer'
 import { Icon } from '../lib/icons'
 import { conflictTypeLabel } from '../lib/icons'
 import { shareCurrentTrip } from '../lib/share'
 import { notifyMiniProgramTrip, hapticTap } from '../platform/shell'
 import { runtime } from '../platform/runtime'
+import { focusFirst, onMenuKeyDown } from '../lib/a11y'
 
 export function Workbench({ readonly = false, chatOnly = false }: { readonly?: boolean; chatOnly?: boolean }) {
   const { tripId } = useParams<{ tripId: string }>()
@@ -42,12 +47,9 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
   const model = useUiStore(s => s.model)
   const modelExplicit = useUiStore(s => s.modelExplicit)
   const setModel = useUiStore(s => s.setModel)
-  const chatCollapsed = useUiStore(s => s.chatCollapsed)
-  const chatWidth = useUiStore(s => s.chatWidth)
-  const setChatWidth = useUiStore(s => s.setChatWidth)
-  const setChatCollapsed = useUiStore(s => s.setChatCollapsed)
-  const toggleChat = useUiStore(s => s.toggleChat)
   const panelCollapsed = useUiStore(s => s.panelCollapsed)
+  const viewMode = useUiStore(s => s.viewMode)
+  const setViewMode = useUiStore(s => s.setViewMode)
   const setPanelCollapsed = useUiStore(s => s.setPanelCollapsed)
   const activeDay = useUiStore(s => s.activeDay)
   const selectStop = useUiStore(s => s.selectStop)
@@ -69,9 +71,23 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
   const composerRef = useRef<ComposerHandle | null>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const [mobileMenu, setMobileMenu] = useState(false)
-  const [dragWidth, setDragWidth] = useState<number | null>(null)
   const [pendingDay, setPendingDay] = useState<number | null>(null)
   const [exportPreview, setExportPreview] = useState<string | null>(null)
+  const [planChatOpen, setPlanChatOpen] = useState(false)
+  const [bookOpen, setBookOpen] = useState(false)
+  const [bookTab, setBookTab] = useState<'plan' | 'map'>('plan')
+  const [mapToolsOpen, setMapToolsOpen] = useState(false)
+  const [mapChatOpen, setMapChatOpen] = useState(false)
+  const [planMapWidth, setPlanMapWidth] = useState(() => {
+    try {
+      const v = Number(localStorage.getItem('tp_plan_map_w'))
+      return v >= 360 && v <= 1400 ? v : 380
+    } catch {
+      return 380
+    }
+  })
+  const mobileMenuBtnRef = useRef<HTMLButtonElement>(null)
+  const mobileMenuRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!tripId) return
@@ -90,7 +106,7 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
     document.body.classList.remove('list-page')
     document.body.classList.toggle('panel-collapsed', panelCollapsed && !mobile)
     return () => {
-      document.body.classList.remove('workbench-page', 'panel-collapsed', 'splitting')
+      document.body.classList.remove('workbench-page', 'panel-collapsed')
     }
   }, [panelCollapsed, mobile])
 
@@ -114,6 +130,39 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
   useEffect(() => {
     void loadConfig()
   }, [loadConfig])
+
+  useEffect(() => {
+    setPlanChatOpen(false)
+    setBookOpen(false)
+    setMapToolsOpen(false)
+    setMapChatOpen(false)
+  }, [viewMode, mobile, tripId])
+
+  useEffect(() => {
+    if (!bookOpen) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setBookOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [bookOpen])
+
+  useEffect(() => {
+    if (!mapChatOpen) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMapChatOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [mapChatOpen])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('tp_plan_map_w', String(planMapWidth))
+    } catch {
+      /* ignore */
+    }
+  }, [planMapWidth])
 
   useEffect(() => {
     if (!config) return
@@ -236,6 +285,35 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
     ui.setCandidates([...preserved, ...candidates])
   }, [latestAssistantKey, events])
 
+  // S1.5 景点确认：候选池上图（只上有高德 POI 的点；它们不是行程 marker，
+  // 也不参与按天过滤）。进入骨架/逐天后自动撤掉，避免和行程点混在一起。
+  const spotCandidates = trip?.spotCandidates
+  const spotStageActive = !!spotCandidates?.length && (trip?.days.length || 0) === 0
+  useEffect(() => {
+    const ui = useUiStore.getState()
+    if (!spotStageActive) {
+      if (ui.candidates.some(item => item.source === 'spots')) {
+        ui.setCandidates(ui.candidates.filter(item => item.source !== 'spots'))
+      }
+      return
+    }
+    const mapped: CandidatePlace[] = (spotCandidates || [])
+      .filter(candidate => candidate.amapPoiId && candidate.lng != null && candidate.lat != null)
+      .map(candidate => ({
+        poiId: candidate.amapPoiId as string,
+        name: candidate.name,
+        category: 'sight',
+        lat: candidate.lat ?? null,
+        lng: candidate.lng ?? null,
+        city: candidate.city ?? null,
+        address: null,
+        source: 'spots',
+        added: false,
+      }))
+    const others = ui.candidates.filter(item => item.source !== 'spots')
+    ui.setCandidates([...others, ...mapped])
+  }, [spotStageActive, spotCandidates])
+
   // 抽屉 / 浮卡 / 导入的键盘约定：I 打开行程，Esc 逐层关闭
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -247,6 +325,7 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
       if (event.key === 'Escape') {
         const ui = useUiStore.getState()
         if (ui.placeCard) ui.closePlace()
+        else if (ui.guideLinksOpen) ui.closeGuideLinks()
         else if (ui.importOpen) ui.closeImport()
         else if (ui.threadsOpen) ui.closeThreads()
         else if (ui.itineraryOpen) ui.closeItinerary()
@@ -285,8 +364,8 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
       const title = q?.question || '问题'
       const labels = a.optionIds.map((id: string) => q?.options?.find((o: any) => o.id === id)?.label || id)
       if (labels.length) parts.push(`${title}：${labels.join('、')}`)
-      // 「其他」选项的自填内容单独标出来，模型能分清选项和自由输入
-      if (a.freeText) parts.push(`${title}：其他 ${a.freeText}`)
+      // 用户自己填的内容单独标出来，模型能分清「选了选项」和「自己写的值」
+      if (a.freeText) parts.push(`${title}：自己填 ${a.freeText}`)
       // 城市/日期选择器填的值单独标出，模型能区分「选了选项」和「填了具体值」
       if (a.value) parts.push(`${title}：${a.value}`)
       // 未选的题显式写成「跳过」，否则模型会把「用户跳过」误当成「没问过」（02 §4.2）
@@ -376,7 +455,8 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
 
   /** 需求 3：点地图 marker 才打开详情（一跳直达，docs/07 §5）。 */
   const onMarkerClick = (stopId: string, dayIndex: number) => {
-    setActiveDay(dayIndex, false)
+    if (!mobile) setPanelCollapsed(false)
+    setActiveDay(dayIndex, true)
     mapRef.current?.selectStop(stopId)
     mapRef.current?.centerOn(stopId)
     openStopDetail(stopId, { tab: 'overview', dayIndex, activityId: null })
@@ -406,6 +486,61 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
     if (!trip) return
     hapticTap()
     void shareCurrentTrip(trip)
+  }
+
+  // ---- 渐进式规划：当天行程卡的三条路径（04 §3） ----
+  const onConfirmDay = (dayIndex: number, advance: boolean) => {
+    if (readonly) return
+    void useTripStore
+      .getState()
+      .confirmDay(dayIndex, advance)
+      .then(result => {
+        if (!result) return
+        if (result.tripStatus === 'complete') {
+          toast('全部天已确认，行程定稿 ✓', 'checkCircle')
+        } else if (result.autoAdvance) {
+          toast(advance ? `Day ${dayIndex} 已确认，正在规划下一天…` : `Day ${dayIndex} 已确认`, 'checkCircle')
+        } else {
+          toast(`Day ${dayIndex} 已确认`, 'checkCircle')
+        }
+        setActiveDay(dayIndex, false)
+      })
+  }
+
+  const onEditDay = (dayIndex: number) => {
+    if (readonly) return
+    const day = trip?.days.find(d => d.dayIndex === dayIndex)
+    const status = day?.status || 'confirmed'
+    addContextTag({
+      kind: 'day',
+      id: null,
+      label: `Day ${dayIndex}（${status === 'confirmed' ? '已确认' : '待确认'}）`,
+      dayIndex,
+    })
+    setComposerPlaceholder(`说说 Day ${dayIndex} 想怎么改…`)
+    if (status === 'confirmed') {
+      toast('这是在改已确认的天：改完会重新要求确认', 'info')
+    }
+    focusComposer()
+    if (mobile && tripId) navigate(`/t/${tripId}/chat`)
+  }
+
+  const onAgentFix = (dayIndex: number) => {
+    if (readonly) return
+    addContextTag({ kind: 'day', id: null, label: `Day ${dayIndex} 校验冲突`, dayIndex })
+    sendText(`Day ${dayIndex} 的校验没通过，请按规则处理这些冲突（机械可修的自动修，涉取舍的问我）。`)
+  }
+
+  const onJumpDay = (dayIndex: number) => {
+    if (!mobile) setPanelCollapsed(false)
+    setActiveDay(dayIndex, true)
+    useUiStore.getState().setMapDay(dayIndex)
+  }
+
+  const onPasteGuide = () => {
+    useUiStore.getState().setPasteMode(true)
+    focusComposer()
+    if (mobile && tripId) navigate(`/t/${tripId}/chat`)
   }
 
   /**
@@ -443,79 +578,119 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
     }
   }
 
-  /**
-   * 对话宽度 320–380px（不是比例）：任何宽度下地图都 ≥65%（§0.2 不变量 1）。
-   * 拖拽只在这个区间里调，不会把地图挤到 65% 以下。
-   */
-  const onSplitterDown = (e: React.PointerEvent) => {
-    e.preventDefault()
-    document.body.classList.add('splitting')
-    const startX = e.clientX
-    const startWidth = chatWidth
-    const move = (ev: PointerEvent) => {
-      const width = Math.min(380, Math.max(320, startWidth + (ev.clientX - startX)))
-      setDragWidth(width)
-      setChatWidth(width)
+  const closeMobileMenu = (returnFocus = false) => {
+    setMobileMenu(false)
+    if (returnFocus) mobileMenuBtnRef.current?.focus()
+  }
+  const planMode = viewMode === 'both'
+
+  const onStartChat = () => {
+    if (readonly) return
+    if (mobile && tripId) {
+      navigate(`/t/${tripId}/chat`)
+      return
     }
-    const up = () => {
-      document.body.classList.remove('splitting')
-      setDragWidth(null)
-      document.removeEventListener('pointermove', move)
-      document.removeEventListener('pointerup', up)
-    }
-    document.addEventListener('pointermove', move)
-    document.addEventListener('pointerup', up)
+    if (planMode) setPlanChatOpen(true)
+    else setViewMode('chat')
   }
 
-  const closeMobileMenu = () => setMobileMenu(false)
-  const onStartChat = () => {
-    if (mobile && tripId && !readonly) navigate(`/t/${tripId}/chat`)
+  /** 对话模式的「行程书」：桌面开侧页；移动跳到行程书 Tab。 */
+  const openBook = () => {
+    if (readonly) return
+    if (mobile) {
+      setViewMode('both')
+      if (tripId) navigate(`/t/${tripId}`)
+      return
+    }
+    setBookTab('plan')
+    setBookOpen(true)
+  }
+
+  /** 文档 / 地图之间的拖拽条：向左拖地图变宽；最大值只受文档最小可读宽度限制。 */
+  const maxPlanMapWidth = () => {
+    const bodyWidth = bodyRef.current?.clientWidth || window.innerWidth
+    return Math.max(360, bodyWidth - 9 - 360)
+  }
+
+  const onPlanSplitterDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    const startX = event.clientX
+    const startW = planMapWidth
+    const splitterEl = event.currentTarget
+    try {
+      splitterEl.setPointerCapture(event.pointerId)
+    } catch {
+      /* ignore */
+    }
+    document.body.classList.add('col-resizing')
+    const move = (ev: PointerEvent) => {
+      const next = Math.min(maxPlanMapWidth(), Math.max(360, Math.round(startW - (ev.clientX - startX))))
+      setPlanMapWidth(next)
+    }
+    const up = () => {
+      try {
+        splitterEl.releasePointerCapture(event.pointerId)
+      } catch {
+        /* ignore */
+      }
+      document.body.classList.remove('col-resizing')
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
   }
 
   const mobileMenuNode = mobileMenu && (
     <>
-      <div className="menu-scrim" onClick={closeMobileMenu} />
-      <div className="menu open mobile-menu" role="menu">
-        <button className="menu-item" type="button" onClick={() => { closeMobileMenu(); onShare() }}>
+      <div className="menu-scrim" role="presentation" onClick={() => closeMobileMenu()} />
+      <div
+        className="menu open mobile-menu"
+        role="menu"
+        aria-label="主菜单"
+        ref={mobileMenuRef}
+        onKeyDown={event => onMenuKeyDown(event, () => closeMobileMenu(true))}
+      >
+        <button role="menuitem" className="menu-item" type="button" onClick={() => { closeMobileMenu(); onShare() }}>
           <Icon name="share" /> 分享行程
         </button>
         {!showChatOnly && (
-          <button className="menu-item" type="button" onClick={() => { closeMobileMenu(); void onExport() }}>
+          <button role="menuitem" className="menu-item" type="button" onClick={() => { closeMobileMenu(); void onExport() }}>
             <Icon name="download" /> 导出行程长图
           </button>
         )}
         <div className="menu-sep" />
         {!showChatOnly && (
-          <button className="menu-item" type="button" onClick={() => { closeMobileMenu(); navigate(`/t/${tripId}`) }}>
+          <button role="menuitem" className="menu-item" type="button" onClick={() => { closeMobileMenu(); navigate(`/t/${tripId}`) }}>
             <Icon name="map" /> 回到地图
           </button>
         )}
-        <button className="menu-item" type="button" onClick={() => { closeMobileMenu(); useUiStore.getState().openItinerary() }}>
+        <button role="menuitem" className="menu-item" type="button" onClick={() => { closeMobileMenu(); useUiStore.getState().openItinerary() }}>
           <Icon name="route" /> 行程文档
         </button>
-        <button className="menu-item" type="button" onClick={() => { closeMobileMenu(); useUiStore.getState().openImport() }}>
+        <button role="menuitem" className="menu-item" type="button" onClick={() => { closeMobileMenu(); useUiStore.getState().openImport() }}>
           <Icon name="download" /> 导入链接 / 截图
         </button>
-        <button className="menu-item" type="button" onClick={() => { closeMobileMenu(); useUiStore.getState().openThreads() }}>
+        <button role="menuitem" className="menu-item" type="button" onClick={() => { closeMobileMenu(); useUiStore.getState().openThreads() }}>
           <Icon name="chat" /> 同行人评论
         </button>
-        <button className="menu-item" type="button" onClick={() => { closeMobileMenu(); openDrawer('version') }}>
+        <button role="menuitem" className="menu-item" type="button" onClick={() => { closeMobileMenu(); openDrawer('version') }}>
           <Icon name="history" /> 版本历史
         </button>
-        <button className="menu-item" type="button" onClick={() => { closeMobileMenu(); openDrawer('booking') }}>
+        <button role="menuitem" className="menu-item" type="button" onClick={() => { closeMobileMenu(); openDrawer('booking') }}>
           <Icon name="calendar" /> 预订提醒
         </button>
-        <button className="menu-item" type="button" onClick={() => { closeMobileMenu(); openDrawer('conflict') }}>
+        <button role="menuitem" className="menu-item" type="button" onClick={() => { closeMobileMenu(); openDrawer('conflict') }}>
           <Icon name="warn" /> 校验冲突
         </button>
         <div className="menu-sep" />
-        <button className="menu-item" type="button" onClick={() => { closeMobileMenu(); openSettings() }}>
+        <button role="menuitem" className="menu-item" type="button" onClick={() => { closeMobileMenu(); openSettings() }}>
           <Icon name="settings" /> 接入与设置
         </button>
-        <button className="menu-item" type="button" onClick={() => { closeMobileMenu(); toggleTheme() }}>
+        <button role="menuitem" className="menu-item" type="button" onClick={() => { closeMobileMenu(); toggleTheme() }}>
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} /> 切换主题
         </button>
-        <Link className="menu-item" to="/" onClick={closeMobileMenu}>
+        <Link role="menuitem" className="menu-item" to="/" onClick={() => closeMobileMenu()}>
           <Icon name="route" /> 行程列表
         </Link>
       </div>
@@ -525,7 +700,7 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
   if (loading && !trip) {
     return (
       <div className="workbench">
-        <Topbar readonly={readonly} onExport={onExport} onMobileMenu={() => setMobileMenu(v => !v)} />
+        <Topbar readonly={readonly} onExport={onExport} onMobileMenu={() => setMobileMenu(v => !v)} menuButtonRef={mobileMenuBtnRef} />
         <div className="wb-loading">
           <span className="spinner" />
           <span>正在加载行程…</span>
@@ -553,18 +728,103 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
       onSend={onSend}
       onAskAnswer={onAskAnswer}
       onSlash={onSlash}
+      onConfirmDay={onConfirmDay}
+      onEditDay={onEditDay}
+      onAgentFix={onAgentFix}
+      onJumpDay={onJumpDay}
+      onShare={onShare}
+      onPaste={onPasteGuide}
     />
   )
+
+  // 行程书模式：线程进右侧抽屉，输入统一在底部指令栏。
+  const chatThread = (
+    <ChatPane
+      composerRef={composerRef}
+      threadOnly
+      onSend={onSend}
+      onAskAnswer={onAskAnswer}
+      onSlash={onSlash}
+      onConfirmDay={onConfirmDay}
+      onEditDay={onEditDay}
+      onAgentFix={onAgentFix}
+      onJumpDay={onJumpDay}
+      onShare={onShare}
+      onPaste={onPasteGuide}
+    />
+  )
+
+  const onSendPlan = (text: string) => {
+    if (readonly) return
+    setPlanChatOpen(true)
+    onSend(text)
+  }
+
+  const chatBook = !mobile && bookOpen ? (
+    <aside className="chat-book-panel" role="dialog" aria-modal="false" aria-label="行程书">
+      <div className="cbp-head">
+        <span className="cbp-title">
+          <Icon name="panelRight" />
+          行程书
+        </span>
+        <div className="cbp-tabs" role="tablist" aria-label="行程书视图">
+          <button type="button" role="tab" aria-selected={bookTab === 'plan'} onClick={() => setBookTab('plan')}>
+            行程
+          </button>
+          <button type="button" role="tab" aria-selected={bookTab === 'map'} onClick={() => setBookTab('map')}>
+            地图
+          </button>
+        </div>
+        <button className="icon-btn sm" type="button" aria-label="关闭行程书" title="关闭（Esc）" onClick={() => setBookOpen(false)}>
+          <Icon name="x" />
+        </button>
+      </div>
+      <div className="cbp-body">
+        {bookTab === 'plan' ? (
+          <div className="cbp-plan">
+            <ChatDayStrip compact />
+            <TripPanel
+              mobile={false}
+              docMode
+              onStartChat={() => {
+                setBookOpen(false)
+                composerRef.current?.focus()
+              }}
+              onEditStop={onEditStop}
+              onEditActivity={onEditActivity}
+              onSelectCard={onSelectCard}
+              onOpenCardDetail={onOpenCardDetail}
+              onConflictChoice={onConflictChoice}
+              onOpenConflicts={() => openDrawer('conflict')}
+              pendingDay={pendingDay}
+            />
+          </div>
+        ) : (
+          <MapPane
+            compact
+            rightInset={0}
+            mapRef={mapRef}
+            onMarkerClick={onMarkerClick}
+            onBlankClick={onBlankClick}
+          />
+        )}
+      </div>
+    </aside>
+  ) : null
 
   if (showChatOnly) {
     return (
       <div className="workbench mobile-chat-shell">
-        <Topbar readonly={readonly} onExport={onExport} onMobileMenu={() => setMobileMenu(v => !v)} />
-        <main className="mobile-chat-page">{chat}</main>
+        <Topbar readonly={readonly} onExport={onExport} onMobileMenu={() => setMobileMenu(v => !v)} menuButtonRef={mobileMenuBtnRef} />
+        <main className="mobile-chat-page">
+          <ChatDayStrip compact onOpenBook={openBook} />
+          {chat}
+        </main>
         <Drawers onJump={onJumpConflict} onConflictChoice={onConflictChoice} />
         <PlaceCardHost />
         <ItineraryDrawer />
         <ImportDialog />
+        <GuideLinksDialog onSend={text => sendText(text)} />
         <ThreadPanel />
         {mobileMenuNode}
       </div>
@@ -572,90 +832,193 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
   }
 
   return (
-    <div className={`workbench${panelCollapsed && !mobile ? ' panel-collapsed' : ''}${chatCollapsed && !mobile ? ' chat-collapsed' : ''}`}>
+    <div className={`workbench${planMode ? ' plan-mode' : ''}${!planMode && panelCollapsed && !mobile ? ' panel-collapsed' : ''}`}>
       <Topbar readonly={readonly} onExport={onExport} onMobileMenu={() => setMobileMenu(v => !v)} />
-      <main
-        className="wb-body"
-        ref={bodyRef}
-        style={{ ['--chat-w' as string]: chatCollapsed || mobile ? '0px' : `${dragWidth ?? chatWidth}px` } as React.CSSProperties}
-      >
-        {!mobile && (
-          <div
-            id="desktop-chat-slot"
-            className={chatCollapsed ? 'collapsed' : ''}
-            style={chatCollapsed ? undefined : { flex: `0 0 ${dragWidth ?? chatWidth}px`, minWidth: 0 }}
-          >
-            {chatCollapsed ? (
-              <div className="chat-rail">
-                <button
-                  type="button"
-                  className="chat-rail-btn"
-                  aria-label="展开对话"
-                  title="展开对话"
-                  onClick={() => setChatCollapsed(false)}
-                >
-                  <Icon name="chat" />
-                  <span>对话</span>
-                  <Icon name="chevronRight" />
-                </button>
-                <span className="chat-rail-hint">地图优先</span>
-              </div>
+      <div className="wb-shell">
+        {planMode && <DirectoryRail />}
+        <div className="wb-main">
+          {planMode ? (
+            mobile ? (
+              <main className="wb-body plan-body mobile-plan" ref={bodyRef}>
+                <div className="mobile-plan-doc">
+                  <TripPanel
+                    mobile
+                    onStartChat={onStartChat}
+                    onEditStop={onEditStop}
+                    onEditActivity={onEditActivity}
+                    onSelectCard={onSelectCard}
+                    onOpenCardDetail={onOpenCardDetail}
+                    onConflictChoice={onConflictChoice}
+                    onOpenConflicts={() => openDrawer('conflict')}
+                    pendingDay={pendingDay}
+                  />
+                </div>
+                {!readonly && (
+                  <div className="mobile-plan-command">
+                    <button type="button" onClick={() => tripId && navigate(`/t/${tripId}/chat`)}>
+                      <Icon name="sparkle" />
+                      <span>对这份行程说点什么…</span>
+                      <Icon name="chevronRight" />
+                    </button>
+                  </div>
+                )}
+              </main>
             ) : (
-              <>
-                {chat}
-                <button
-                  className="chat-collapse-btn"
-                  type="button"
-                  aria-label="收起对话面板"
-                  title="收起对话（地图优先）"
-                  onClick={() => setChatCollapsed(true)}
-                >
-                  <Icon name="chevronLeft" /> 收起
-                </button>
-              </>
-            )}
-          </div>
-        )}
+              <main className="wb-body plan-body" ref={bodyRef}>
+                <div className="plan-doc-col">
+                  <TripPanel
+                    mobile={false}
+                    docMode
+                    onStartChat={onStartChat}
+                    onEditStop={onEditStop}
+                    onEditActivity={onEditActivity}
+                    onSelectCard={onSelectCard}
+                    onOpenCardDetail={onOpenCardDetail}
+                    onConflictChoice={onConflictChoice}
+                    onOpenConflicts={() => openDrawer('conflict')}
+                    pendingDay={pendingDay}
+                  />
+                </div>
+                <div
+                  className="plan-splitter"
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label="调整宽度：向左地图更宽，向右文档更宽；双击复位"
+                  aria-valuemin={360}
+                  aria-valuemax={1400}
+                  aria-valuenow={planMapWidth}
+                  title="拖动调整宽度：向左地图更宽，向右文档更宽；双击复位"
+                  tabIndex={0}
+                  onPointerDown={onPlanSplitterDown}
+                  onDoubleClick={() => setPlanMapWidth(380)}
+                  onKeyDown={event => {
+                    if (event.key === 'ArrowLeft') setPlanMapWidth(w => Math.min(maxPlanMapWidth(), w + 24))
+                    if (event.key === 'ArrowRight') setPlanMapWidth(w => Math.max(360, w - 24))
+                  }}
+                />
+                <div className="plan-map-col" style={{ flex: `0 0 ${planMapWidth}px` }}>
+                  <MapPane
+                    compact
+                    rightInset={0}
+                    mapRef={mapRef}
+                    onMarkerClick={onMarkerClick}
+                    onBlankClick={onBlankClick}
+                  />
+                </div>
+                {planChatOpen && (
+                  <ChatDrawer open onClose={() => setPlanChatOpen(false)}>
+                    {chatThread}
+                  </ChatDrawer>
+                )}
+              </main>
+            )
+          ) : (
+            <main className={`wb-body mode-${viewMode}${bookOpen ? ' with-book' : ''}${viewMode === 'map' && mapToolsOpen ? ' map-tools-open' : ''}`} ref={bodyRef}>
+              {viewMode === 'chat' ? (
+                <>
+                  <div className="chat-mode-col">
+                    <ChatDayStrip onOpenBook={openBook} />
+                    {chat}
+                  </div>
+                  {chatBook}
+                </>
+              ) : !mobile && viewMode === 'map' ? (
+                <>
+                  <div className={`map-mode-panel${panelCollapsed ? ' collapsed' : ''}`}>
+                    <TripPanel
+                      mobile={false}
+                      onStartChat={onStartChat}
+                      onEditStop={onEditStop}
+                      onEditActivity={onEditActivity}
+                      onSelectCard={onSelectCard}
+                      onOpenCardDetail={onOpenCardDetail}
+                      onConflictChoice={onConflictChoice}
+                      onOpenConflicts={() => openDrawer('conflict')}
+                      pendingDay={pendingDay}
+                    />
+                  </div>
+                  <MapPane
+                    rightInset={0}
+                    mapRef={mapRef}
+                    onMarkerClick={onMarkerClick}
+                    onBlankClick={onBlankClick}
+                  />
+                  {!mapChatOpen && (
+                    <button className="map-chat-fab" type="button" onClick={() => setMapChatOpen(true)}>
+                      <Icon name="chat" />
+                      问问 Trace
+                    </button>
+                  )}
+                  {mapChatOpen && (
+                    <aside className="map-chat-panel" role="dialog" aria-modal="false" aria-label="与 Trace 对话">
+                      <div className="map-chat-head">
+                        <span><Icon name="sparkle" /> 问问 Trace</span>
+                        <button className="icon-btn sm" type="button" aria-label="关闭对话" onClick={() => setMapChatOpen(false)}>
+                          <Icon name="x" />
+                        </button>
+                      </div>
+                      <div className="map-chat-body">{chat}</div>
+                    </aside>
+                  )}
+                </>
+              ) : (
+                <>
+                  <MapPane
+                    mapRef={mapRef}
+                    onMarkerClick={onMarkerClick}
+                    onBlankClick={onBlankClick}
+                  >
+                    <TripPanel
+                      mobile={mobile}
+                      onStartChat={onStartChat}
+                      onEditStop={onEditStop}
+                      onEditActivity={onEditActivity}
+                      onSelectCard={onSelectCard}
+                      onOpenCardDetail={onOpenCardDetail}
+                      onConflictChoice={onConflictChoice}
+                      onOpenConflicts={() => openDrawer('conflict')}
+                      pendingDay={pendingDay}
+                    />
+                  </MapPane>
+                  {mobile && viewMode === 'map' && (
+                    <button
+                      className="map-tools-fab"
+                      type="button"
+                      aria-expanded={mapToolsOpen}
+                      onClick={() => setMapToolsOpen(v => !v)}
+                    >
+                      <Icon name={mapToolsOpen ? 'x' : 'layers'} />
+                      {mapToolsOpen ? '收起' : '工具'}
+                    </button>
+                  )}
+                </>
+              )}
+            </main>
+          )}
 
-        {!mobile && !chatCollapsed && (
-          <div
-            className="splitter"
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="调整对话宽度"
-            tabIndex={0}
-            onPointerDown={onSplitterDown}
-          >
-            <span className="grip" />
-          </div>
-        )}
-
-        <MapPane
-          mapRef={mapRef}
-          onMarkerClick={onMarkerClick}
-          onBlankClick={onBlankClick}
-        >
-          <TripPanel
-            mobile={mobile}
-            onStartChat={onStartChat}
-            onEditStop={onEditStop}
-            onEditActivity={onEditActivity}
-            onSelectCard={onSelectCard}
-            onOpenCardDetail={onOpenCardDetail}
-            onConflictChoice={onConflictChoice}
-            onOpenConflicts={() => openDrawer('conflict')}
-            pendingDay={pendingDay}
-          />
-          <button className="panel-toggle" type="button" aria-label="折叠/展开行程卡片面板" onClick={() => setPanelCollapsed(!panelCollapsed)}>
-            <Icon name={panelCollapsed ? 'panelRight' : 'chevronRight'} /> {panelCollapsed ? '行程卡片' : '收起面板'}
-          </button>
-        </MapPane>
-      </main>
+          {planMode && (
+            <div className="plan-command">
+              <button
+                type="button"
+                className="plan-chat-btn"
+                aria-expanded={planChatOpen}
+                onClick={() => setPlanChatOpen(v => !v)}
+                title="打开对话（Esc 关闭）"
+              >
+                <Icon name="chat" />
+                对话
+              </button>
+              <Composer ref={composerRef} onSend={onSendPlan} onSlash={onSlash} />
+            </div>
+          )}
+        </div>
+      </div>
 
       <Drawers onJump={onJumpConflict} onConflictChoice={onConflictChoice} />
       <PlaceCardHost />
       <ItineraryDrawer />
       <ImportDialog />
+      <GuideLinksDialog onSend={text => sendText(text)} />
       <ThreadPanel />
 
       {mobileMenuNode}
