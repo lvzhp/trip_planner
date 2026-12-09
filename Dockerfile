@@ -21,7 +21,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1
 # 同上：国内部署机走腾讯云 pypi 镜像。
 ARG PYPI_INDEX=https://mirrors.tencent.com/pypi/simple
-RUN pip install --no-cache-dir --index-url "$PYPI_INDEX" "uv>=0.24"
+# uv 版本号从 0.9.x 直接跳到 0.10.x，写 ">=0.24" 会匹配不到任何版本（0.24 < 0.9）。
+# 锁文件是 revision 3，需要较新的 uv；这里钉在本地验证过的版本。
+RUN pip install --no-cache-dir --index-url "$PYPI_INDEX" "uv==0.9.5"
 
 WORKDIR /workspace/backend
 COPY backend/pyproject.toml backend/uv.lock ./
