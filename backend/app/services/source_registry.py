@@ -245,6 +245,10 @@ def collect_trip_refs(trip: Any) -> set[str]:
         add(ref.source_ref)
         if ref.season_closure is not None:
             add(ref.season_closure.source_ref)
+    # S1.5 候选池：重新提交完整清单时要能沿用已有候选的 ref（progressive-plan 06）
+    for candidate in getattr(trip, "spot_candidates", []) or []:
+        for ref in getattr(candidate, "source_refs", []) or []:
+            add(ref)
     for _day, _stop, act in trip.iter_activities():
         detail = act.transit_detail
         if detail is not None:

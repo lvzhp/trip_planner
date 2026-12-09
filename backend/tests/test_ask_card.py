@@ -193,7 +193,7 @@ async def test_loop_reports_broken_card_instead_of_silence(settings, db, monkeyp
     ]
     assert errors, "坏块必须给出可见提示，不能静默结束"
     text = errors[-1].payload["text"]
-    assert "提问卡" in text and "几个人" in text
+    assert "提问卡" in text and "格式异常" in text
     # 不能让残缺 JSON 漏到界面上
     assert "<ask_user>" not in text
 
@@ -272,3 +272,17 @@ def test_explicit_purpose_wins():
         '<ask_user>{"purpose":"outline","intro":"x","questions":[{"question":"走哪条？","options":["a","b"]}]}</ask_user>'
     )
     assert ask is not None and ask.purpose == "outline"
+
+
+def test_parse_unescaped_inner_quotes_is_repaired():
+    """线上实测：intro 里用 ASCII 引号包中文短语又没转义，整块 JSON 解析失败。"""
+    text = '''三条路线选一条，我按它排骨架。
+
+<ask_user>
+{"purpose":"outline","intro":"三条路线选一条，我按它排骨架（先只排到"每天住哪、看哪几个点"，细节留到逐天）","questions":[{"question":"走哪条？","multi":false,"options":[{"id":"a","label":"A · 西线深度"},{"id":"b","label":"B · 东线环线"}]}]}
+</ask_user>'''
+    ask, error, found = parse_ask_block(text)
+    assert found is True and error is None and ask is not None
+    assert "每天住哪" in (ask.intro or "")
+    assert ask.purpose == "outline"
+    assert [o.id for o in ask.questions[0].options] == ["a", "b"]

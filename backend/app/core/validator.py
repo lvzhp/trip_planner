@@ -26,6 +26,7 @@ from app.schemas.plan import (
     DayDerived,
     Derived,
     DerivedWindow,
+    DayStatus,
     PoiRef,
     TicketKind,
     Trip,
@@ -134,6 +135,12 @@ def hard_errors(trip: Trip, known_refs: set[str] | None = None) -> list[str]:
         stop_ids.add(stop.stop_id)
 
         poi = stop.poi
+        if day.status == DayStatus.SKELETON and not poi.source_ref:
+            # 豁免期红线（02 §3）：坐标可以缺，但「名字有出处」不豁免。
+            errors.append(
+                f"骨架 Day {day.day_index} 的锚点「{poi.name}」没有 source_ref；"
+                "锚点名称必须来自本趟调研知识库或 search_poi 的真实返回"
+            )
         if (poi.lng is not None or poi.lat is not None or poi.amap_poi_id) and not poi.source_ref:
             errors.append(
                 f"地点「{poi.name}」的坐标/amap_poi_id 缺少 source_ref；"
@@ -226,7 +233,11 @@ def validate_and_derive(trip: Trip, today: date | None = None) -> Derived:
     conflicts.extend(opening_hours_conflicts(trip))
 
     for day in trip.days:
-        day_conflicts = _check_day(trip, day)
+        if day.status == DayStatus.SKELETON:
+            # 豁免期（02 §3）：骨架天没有时间窗，只做结构检查与封路检查。
+            day_conflicts = _skeleton_conflicts(trip, day)
+        else:
+            day_conflicts = _check_day(trip, day)
         conflicts.extend(day_conflicts)
         dd = _derive_day(day, day_conflicts)
         day_derived.append(dd)
@@ -267,6 +278,7 @@ def validate_and_derive(trip: Trip, today: date | None = None) -> Derived:
         booking_timeline=booking_timeline,
         budget_summary=budget,
         conflicts=conflicts,
+        per_day_status={day.day_index: day.status for day in trip.days},
         ok=not any(c.severity == ConflictSeverity.ERROR for c in conflicts),
         today=today,
     )
@@ -281,6 +293,9 @@ def _coord_conflicts(trip: Trip) -> list[Conflict]:
     out: list[Conflict] = []
     for day, stop in trip.iter_stops():
         if stop.poi.source_ref:
+            continue
+        if day.status == DayStatus.SKELETON:
+            # 骨架锚点允许暂无坐标；「名字有出处」由 hard_errors 兜底。
             continue
         out.append(
             Conflict(
@@ -409,7 +424,9 @@ def _must_go_scheduled(trip: Trip, ref: PoiRef) -> bool:
         if ref.amap_poi_id and stop.poi.amap_poi_id == ref.amap_poi_id:
             return True
         for name in names:
-            if needle and (needle in name.replace(" ", "") or name.replace(" ", "") in needle):
+            cleaned = (name or "").replace(" ", "")
+            # 空字符串是任何字符串的子串：不过滤会让「必去点缺失」永远查不出来
+            if needle and cleaned and (needle in cleaned or cleaned in needle):
                 return True
     return False
 
@@ -419,6 +436,12 @@ def _must_go_conflicts(trip: Trip, existing: Iterable[Conflict]) -> list[Conflic
         c.message for c in existing if c.type == ConflictType.SEASON_CLOSED
     }
     out: list[Conflict] = []
+    if not trip.days:
+        # 还没有任何一天：「必去没排进行程」没有意义，等骨架写出来再查
+        return out
+    if any(day.status == DayStatus.SKELETON for day in trip.days):
+        # 骨架阶段必去点还没排进行程是正常的，等填充完成再查（02 §3）。
+        return out
     for ref in trip.constraints.must_go:
         if _must_go_scheduled(trip, ref):
             continue
@@ -435,6 +458,15 @@ def _must_go_conflicts(trip: Trip, existing: Iterable[Conflict]) -> list[Conflic
             )
         )
     return out
+
+
+def _skeleton_conflicts(trip: Trip, day: Day) -> list[Conflict]:
+    """骨架天只查「锚点级就该暴露」的问题（02 §3）。
+
+    时间窗、节奏、过载、餐饮块、市内路程这些都还没有意义，跳过；
+    封路/季节闭门由 `_season_conflicts` 统一查，这里保持骨架天零冲突。
+    """
+    return []
 
 
 def _check_day(trip: Trip, day: Day) -> list[Conflict]:
@@ -769,6 +801,8 @@ def _booking_timeline(trip: Trip, today: date | None = None) -> list[BookingItem
     today = today or date.today()
     out: list[BookingItem] = []
     for day, stop, act in trip.iter_activities():
+        if day.status == DayStatus.SKELETON:
+            continue
         ticket = act.ticket
         if ticket is None or ticket.kind == TicketKind.NONE:
             continue
@@ -819,8 +853,12 @@ def _budget_summary(trip: Trip) -> BudgetSummary:
     # 住宿收缩为区域级（01 §10）：预算不含住宿，hotels_total 只作兼容字段保留。
     tickets_total = 0.0
     food_est = transit_est = 0.0
-    days_with_data = {d.day_index for d in trip.days if d.stops}
+    days_with_data = {
+        d.day_index for d in trip.days if d.stops and d.status != DayStatus.SKELETON
+    }
     for day, stop, act in trip.iter_activities():
+        if day.status == DayStatus.SKELETON:
+            continue  # 骨架天预算未知，不计入累计口径
         ticket = act.ticket
         if ticket and ticket.kind != TicketKind.NONE:
             mid = _ticket_mid(ticket.price_range)

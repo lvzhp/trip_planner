@@ -27,6 +27,9 @@ def wire_services(app: Any, settings: Settings, db: Database) -> None:
     app.state.tools = registry
     app.state.plan_service = plan_service
     app.state.sources = sources
+    # trip 级知识库 + 攻略抓取（progressive-plan 03）
+    app.state.knowledge = registry.knowledge
+    app.state.guide_fetcher = registry.guide_fetcher
     app.state.agent_loop = AgentLoop(settings, db, registry)
     # 攻略层与用户口味档案（docs/07 §7、§9），独立于主 agent loop
     app.state.guides = GuideService(settings, db)

@@ -98,10 +98,30 @@ class Settings(BaseSettings):
     fact_enrichment_enabled: bool = True
     fact_enrichment_max_calls: int = 6
 
+    # ---- 攻略抓取 / 知识库（progressive-plan 03 §7）--------------------------
+    #: 单批最多读几篇攻略。超出的链接会进 report.skipped 并明确提示「再发一次」，
+    #: 不会静默丢弃；需要一次读更多就调大 GUIDE_MAX_URLS（前端会跟随这个值）。
+    guide_max_urls: int = 30
+    #: 总抓取超时（超时进 failed 清单，不阻塞回合）。30 篇 × 同域间隔约 1.2s ≈ 36s，
+    #: 留足单篇超时与打标余量，默认 180s。
+    guide_fetch_timeout_seconds: float = 180.0
+    #: 单篇抓取超时
+    guide_fetch_per_url_timeout_seconds: float = 20.0
+    #: 回合开始后最多等抓取多久（0 = 完全异步，下一轮再用素材）
+    guide_fetch_wait_seconds: float = 1.5
+    #: 新建行程第一轮如果只发了攻略链接，先等读完再发开场卡（最多等多久）；
+    #: 读不完转后台，prompt 会明确禁止猜目的地/天数。
+    guide_first_turn_wait_seconds: float = 45.0
+    #: 同时调用 LLM 给攻略打标的并发上限（批量导入时避免 429）
+    guide_tag_concurrency: int = 3
+    #: 知识库检索默认返回条数
+    knowledge_recall_limit: int = 20
+
     # ---- 子 Agent 调研（02 §2.4，全部为初值、待标定）------------------------
     subagent_max_steps: int = 6
-    subagent_max_concurrency: int = 3
-    subagent_timeout_seconds: int = 180
+    #: 并发降一档：真实链路里 3 路并发同时打同一账号容易触发 429
+    subagent_max_concurrency: int = 2
+    subagent_timeout_seconds: int = 240
     subagent_retry_times: int = 2
     subagent_max_tool_calls: int = 14
     subagent_deny_expensive: bool = True
@@ -109,13 +129,10 @@ class Settings(BaseSettings):
     subagent_model: str = ""
 
     # ---- social_digest（01 §6）-------------------------------------------
-    # 默认关闭：登录墙平台默认不抓，部署者明确开启后才抓公开文本平台。
+    # 默认关闭：只检索公开文本平台（知乎/B站/马蜂窝…）；小红书/抖音由用户
+    # 发分享链接、走 fetch_guide 无状态读取，不做关键词检索，也不维护登录态。
     social_digest_enabled: bool = False
-    #: 小红书/抖音/微博这类登录墙平台：默认关闭，部署者显式开启后才抓（01 §6.1）
-    social_digest_login_enabled: bool = False
     social_digest_platforms: str = "zhihu,bilibili"
-    crawl4ai_base_url: str = ""
-    crawl4ai_token: str = ""
 
     # ---- map -------------------------------------------------------------
     # auto: AMap when AMAP_JS_KEY exists, otherwise real OSM tiles (Leaflet).
@@ -152,6 +169,12 @@ class Settings(BaseSettings):
     # Loop guardrails
     agent_max_steps: int = 14
     tool_retry_times: int = 2
+    #: 单次工具调用的硬超时：营业时间/票务这类复合工具会串联多次检索，
+    #: 没有上限时一个慢源就能把整回合拖到几分钟（用户看到「正在调用工具」卡住）
+    tool_timeout_seconds: float = 120.0
+
+    #: 地点身份（坐标/POI ID/地址）复用窗口：景点身份很稳定，跨行程也能用
+    place_max_age_days: int = 90
 
     # Tool cache TTL (seconds).  Docs §6.4
     cache_ttl_poi: int = 7 * 24 * 3600

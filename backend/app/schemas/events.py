@@ -24,6 +24,14 @@ class EventType(StrEnum):
     ROUTE = "route"
     #: 子 Agent 运行进度（started / step / finished）；旧客户端跳过未知类型即可
     SUBAGENT = "subagent"
+    #: 天确认成功（progressive-plan 02 §8）：day_index / progress / trip_status
+    DAY_CONFIRMED = "day_confirmed"
+    #: 系统消息（不占 agent 回合，不花 token）：确认回执 / REST 直改降级提示
+    SYSTEM_MESSAGE = "system_message"
+    #: 攻略抓取状态（progressive-plan 03 §7、04 §6）
+    GUIDE_FETCHED = "guide_fetched"
+    #: 对话内路线预览卡（progressive-plan 06 / 07）：1–4 个路线 tab + 地图
+    ROUTE_PREVIEW = "route_preview"
 
 
 class SseEvent(BaseModel):

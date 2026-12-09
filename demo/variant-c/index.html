@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F1EFE6">
+<title>Trace Planner · 方案 C 地图主线</title>
+<link rel="stylesheet" href="../shared/tokens.css">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div class="c-app" id="app">
+
+  <main class="map-stage" id="mapStage" aria-label="大理行程地图">
+    <!-- 宽屏时铺满地图左右两翼的「地图纸」装饰；中心真实地图由 TPMap 绘制 -->
+    <div class="map-paper" aria-hidden="true">
+      <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+        <rect width="1440" height="900" fill="var(--map-bg)"/>
+        <!-- 左：苍山余脉（大部分被左侧面板压住，露出的边缘把地图延伸出去） -->
+        <path d="M -140 20 C 120 -30 300 110 280 270 C 262 410 120 480 -140 540 Z" fill="var(--map-green)" opacity=".6"/>
+        <path d="M 240 520 C 340 480 430 540 440 640 C 450 760 340 820 250 900 L 160 900 C 210 760 200 620 240 520 Z" fill="var(--map-green)" opacity=".4"/>
+        <!-- 右：海东丘陵与农田 -->
+        <path d="M 1150 -40 C 1240 90 1210 210 1300 300 C 1390 390 1370 530 1440 590 L 1440 -40 Z" fill="var(--map-green)" opacity=".55"/>
+        <path d="M 1110 900 C 1140 790 1210 720 1300 690 C 1360 670 1410 690 1440 720 L 1440 900 Z" fill="var(--map-green)" opacity=".38"/>
+        <path d="M 1080 120 C 1140 70 1210 90 1220 160 C 1230 230 1170 270 1100 250" fill="none" stroke="var(--map-label)" stroke-width="1" opacity=".12"/>
+        <path d="M 1160 330 C 1240 290 1320 310 1340 390 C 1356 460 1290 510 1210 480" fill="none" stroke="var(--map-label)" stroke-width="1" opacity=".12"/>
+        <path d="M 1040 620 C 1120 570 1210 590 1240 660 C 1268 726 1200 780 1120 760" fill="none" stroke="var(--map-label)" stroke-width="1" opacity=".12"/>
+        <!-- 路网：与地图主体右侧的干道接上 -->
+        <path d="M 1136 40 C 1210 150 1190 290 1260 390 C 1320 480 1310 610 1370 720 C 1400 780 1420 850 1430 920" stroke="var(--map-road)" stroke-width="8" fill="none" opacity=".85"/>
+        <path d="M 1136 40 C 1210 150 1190 290 1260 390 C 1320 480 1310 610 1370 720 C 1400 780 1420 850 1430 920" stroke="var(--map-road-line)" stroke-width=".8" fill="none" opacity=".6"/>
+        <path d="M 1010 900 C 1100 800 1180 740 1290 710 C 1350 694 1400 700 1440 720" stroke="var(--map-road)" stroke-width="7" fill="none" opacity=".8"/>
+        <path d="M 1010 900 C 1100 800 1180 740 1290 710 C 1350 694 1400 700 1440 720" stroke="var(--map-road-line)" stroke-width=".8" fill="none" opacity=".55"/>
+        <path d="M 1080 430 C 1170 390 1270 410 1400 470" stroke="var(--map-road)" stroke-width="5" fill="none" opacity=".7"/>
+        <path d="M 1080 430 C 1170 390 1270 410 1400 470" stroke="var(--map-road-line)" stroke-width=".6" fill="none" opacity=".5"/>
+        <!-- 村落肌理 -->
+        <g fill="var(--map-road)" stroke="var(--map-road-line)" stroke-width=".8" opacity=".65">
+          <rect x="1176" y="742" width="13" height="12" rx="3"/>
+          <rect x="1198" y="748" width="10" height="10" rx="3"/>
+          <rect x="1222" y="738" width="14" height="12" rx="3"/>
+          <rect x="1250" y="748" width="11" height="11" rx="3"/>
+          <rect x="1310" y="322" width="13" height="13" rx="3"/>
+          <rect x="1334" y="330" width="10" height="10" rx="3"/>
+          <rect x="1280" y="214" width="11" height="11" rx="3"/>
+          <rect x="1120" y="540" width="12" height="12" rx="3"/>
+          <rect x="1142" y="548" width="10" height="10" rx="3"/>
+        </g>
+        <g fill="var(--map-label)" opacity=".55" font-size="12" letter-spacing="1.2">
+          <text x="1272" y="616">洱海东岸</text>
+          <text x="1198" y="238">环海东路</text>
+          <text x="1340" y="810">海 东</text>
+          <text x="104" y="300" transform="rotate(-78 104 300)">苍山 · 玉带云游路</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="map-viewport" id="mapZoom">
+      <div id="map"></div>
+    </div>
+
+    <!-- 移动端：选中站点的地图气泡（随镜头移动） -->
+    <div class="map-callout" id="mapCallout" hidden></div>
+
+    <!-- ===== 桌面：左侧浮动日程 ===== -->
+    <div class="left-rail">
+      <section class="brand-card">
+        <div class="brand-row">
+          <span class="brand-mark"><span data-icon="logo" data-size="22"></span></span>
+          <div class="brand-id">
+            <span class="brand-eyebrow">TRACE PLANNER</span>
+            <h1>大理 5 天带爸妈慢游</h1>
+          </div>
+        </div>
+        <p class="brand-sub">成都出发 · 10月24–28日 · 3 人 · 慢节奏</p>
+        <div class="brand-foot">
+          <button class="progress-pill" data-act="open-trips" aria-label="查看全部行程与天级进度">
+            <span class="pseg" data-progress-seg aria-hidden="true"></span>
+            <b data-progress-label>已确认 1/5</b>
+            <span class="hotspot" aria-hidden="true">2</span>
+          </button>
+          <span class="brand-budget"><span class="tiny faint">已花</span> <b class="num">¥5,120</b> <span class="tiny faint">/ 1.1 万</span></span>
+        </div>
+      </section>
+
+      <section class="day-panel float-card" aria-label="当天行程">
+        <div class="panel-tabs" data-daytabs role="tablist" aria-label="选择天数"></div>
+        <div class="panel-update js-patch" hidden></div>
+        <div class="panel-head" data-dayhead="panel"></div>
+        <div class="panel-scroll">
+          <div class="panel-conflicts" data-conflicts></div>
+          <ul class="stop-list" data-stops></ul>
+        </div>
+        <div class="stop-card" id="stopCard" hidden></div>
+        <div class="panel-foot" data-confirmarea="desktop"></div>
+        <div class="panel-links">
+          <button class="link-btn" data-act="open-trips"><span data-icon="list" data-size="14"></span>查看全部行程</button>
+          <span class="tiny faint num">v3 · 18 站</span>
+        </div>
+      </section>
+
+      <div class="legend" aria-label="地图图例">
+        <span class="lg-item"><i class="lg-line" id="legendLine"></i><span id="legendDayLabel">Day 2 路线</span></span>
+        <span class="lg-item"><i class="dot ok"></i>已确认</span>
+        <span class="lg-item"><i class="dot warn"></i>待确认</span>
+        <span class="lg-item"><i class="lg-conf">!</i>冲突</span>
+      </div>
+    </div>
+
+    <!-- ===== 桌面：右上浮层 ===== -->
+    <div class="right-rail">
+      <div class="top-actions float-card">
+        <button class="icon-btn" data-act="share" aria-label="分享行程" title="分享"><span data-icon="share"></span></button>
+        <button class="icon-btn" data-act="more" aria-label="更多" aria-expanded="false" title="更多"><span data-icon="more"></span></button>
+        <span class="top-sep" aria-hidden="true"></span>
+        <button class="note-toggle top-note" data-act="notes"><span data-icon="info" data-size="14"></span>设计说明</button>
+      </div>
+      <div class="zoom-card" role="group" aria-label="地图缩放">
+        <button class="zoom-btn" data-act="zoom-in" aria-label="放大地图" title="放大"><span data-icon="plus" data-size="18"></span></button>
+        <button class="zoom-btn" data-act="zoom-out" aria-label="缩小地图" title="缩小"><span data-icon="minus" data-size="18"></span></button>
+        <button class="zoom-btn" data-act="zoom-reset" aria-label="恢复默认比例" title="恢复默认"><span data-icon="fit" data-size="16"></span></button>
+        <span class="zoom-level num" id="zoomLevel" aria-live="polite">100%</span>
+      </div>
+    </div>
+
+    <!-- ===== 移动：顶部紧凑条 ===== -->
+    <header class="mtop">
+      <button class="icon-btn" data-act="back" aria-label="返回"><span data-icon="back"></span></button>
+      <div class="mtop-title">
+        <h1 aria-label="大理 5 天带爸妈慢游">大理 5 天慢游</h1>
+        <span class="js-dayline">Day 2 · 待确认 · 4 站</span>
+      </div>
+      <button class="icon-btn" data-act="share" aria-label="分享行程"><span data-icon="share"></span></button>
+      <button class="icon-btn" data-act="more" aria-label="更多" aria-expanded="false"><span data-icon="more"></span></button>
+    </header>
+
+    <!-- ===== 移动：三档底部 sheet ===== -->
+    <section class="msheet" id="msheet" data-level="half" aria-label="当天行程面板">
+      <div class="msheet-grip" id="sheetGrip">
+        <span class="grabber" aria-hidden="true"><i></i></span>
+        <div class="msheet-peek">
+          <div class="msheet-peek-main">
+            <b id="peekTitle">Day 2 · 三塔 + 洱海日落</b>
+            <span id="peekSub">10/25 · 周日 · 4 站 · 待确认</span>
+          </div>
+          <button class="note-toggle mnote" data-act="notes" aria-label="设计说明" title="设计说明"><span data-icon="info" data-size="16"></span></button>
+          <button class="sheet-chev" data-act="sheet-cycle" aria-label="展开行程面板" aria-expanded="false"><span data-icon="up" data-size="18"></span></button>
+        </div>
+      </div>
+      <div class="msheet-body">
+        <div class="msheet-patch js-patch" hidden></div>
+        <div class="msheet-tabs" data-daytabs role="tablist" aria-label="选择天数"></div>
+        <div class="msheet-scroll">
+          <div class="sheet-extra" id="sheetExtra"></div>
+          <div class="sheet-conflicts" data-conflicts></div>
+          <ul class="stop-list" data-stops></ul>
+        </div>
+        <div class="msheet-foot" data-confirmarea="sheet"></div>
+      </div>
+    </section>
+
+    <!-- ===== 移动：全屏行程书（Tab「行程」） ===== -->
+    <section class="mtrip" id="mtrip" data-trip-page aria-label="行程书" aria-hidden="true">
+      <header class="mtrip-head">
+        <button class="icon-btn" data-act="close-trip" aria-label="返回地图"><span data-icon="back"></span></button>
+        <div class="mtrip-title">
+          <h2>行程书</h2>
+          <span><b data-progress-label>已确认 1/5</b> · 大理 5 天</span>
+        </div>
+        <button class="note-toggle mnote" data-act="notes" aria-label="设计说明"><span data-icon="info" data-size="16"></span></button>
+      </header>
+      <div class="mtrip-tabs" data-daytabs role="tablist" aria-label="选择天数"></div>
+      <div class="mtrip-scroll">
+        <div class="trip-patch js-patch" hidden></div>
+        <div class="trip-head" data-dayhead="trip"></div>
+        <div class="trip-conflicts" data-conflicts></div>
+        <ul class="stop-list trip-list" data-stops></ul>
+      </div>
+      <div class="mtrip-foot" data-confirmarea="trip"></div>
+    </section>
+
+    <!-- ===== 移动：底部 3 Tab ===== -->
+    <nav class="mtabbar" aria-label="主导航">
+      <button class="mtab" data-act="tab" data-tab="map" aria-selected="true">
+        <span data-icon="map" data-size="20"></span><span>地图</span>
+      </button>
+      <button class="mtab" data-act="tab" data-tab="trip" aria-selected="false">
+        <span data-icon="calendar" data-size="20"></span><span>行程</span>
+      </button>
+      <button class="mtab" data-act="tab" data-tab="me" aria-selected="false">
+        <span data-icon="user" data-size="20"></span><span>我的</span>
+      </button>
+    </nav>
+
+    <!-- ===== 更多菜单 ===== -->
+    <div class="more-pop" id="morePop" role="menu" aria-label="更多" hidden>
+      <button class="more-item" data-act="more-item" data-item="trips" role="menuitem">
+        <span data-icon="list" data-size="17"></span>全部行程<span class="mi-meta num">18 站</span>
+      </button>
+      <button class="more-item" data-act="more-item" data-item="booking" role="menuitem">
+        <span data-icon="wallet" data-size="17"></span>预订清单<span class="mi-meta num">6</span>
+      </button>
+      <button class="more-item" data-act="more-item" data-item="notes" role="menuitem">
+        <span data-icon="info" data-size="17"></span>设计说明<span class="mi-meta">8 条</span>
+      </button>
+      <button class="more-item" data-act="more-item" data-item="version" role="menuitem">
+        <span data-icon="layers" data-size="17"></span>版本记录<span class="mi-meta num">v3</span>
+      </button>
+      <span class="more-sep" role="separator"></span>
+      <button class="more-item" data-act="more-item" data-item="share" role="menuitem">
+        <span data-icon="share" data-size="17"></span>分享给同行人
+      </button>
+      <button class="more-item" data-act="more-item" data-item="settings" role="menuitem">
+        <span data-icon="settings" data-size="17"></span>设置
+      </button>
+    </div>
+
+    <!-- ===== 问问 Trace 入口（桌面浮条 / 移动圆形 FAB） ===== -->
+    <div class="chat-fab-wrap" id="chatFabWrap">
+      <span class="hotspot fab-hotspot" aria-hidden="true">3</span>
+      <button class="chat-fab" data-act="chat-open" aria-label="打开问问 Trace 对话">
+        <span class="fab-ic" data-icon="sparkle" data-size="18"></span>
+        <span class="fab-label">问问 Trace</span>
+      </button>
+      <span class="fab-div" aria-hidden="true"></span>
+      <button class="fab-mic" data-act="mic" aria-label="语音提问" title="语音"><span data-icon="mic" data-size="17"></span></button>
+    </div>
+  </main>
+
+  <!-- ===== 桌面：右侧对话面板 ===== -->
+  <aside class="chat-panel" id="chatPanel" aria-label="问问 Trace 对话" aria-hidden="true">
+    <header class="chat-head">
+      <span class="chat-avatar" data-icon="sparkle" data-size="18"></span>
+      <div class="chat-id">
+        <div class="chat-name">Trace <span class="ai-badge">AI</span></div>
+        <span class="chat-sub" data-chat-context>正在看 Day 2 · 待确认</span>
+      </div>
+      <button class="icon-btn" data-act="chat-close" aria-label="收起对话" title="收起"><span data-icon="down"></span></button>
+    </header>
+    <div class="chat-stream js-stream" aria-live="polite"></div>
+    <div class="chat-patch js-patch" hidden></div>
+    <footer class="chat-foot">
+      <div class="chat-suggests js-suggests"></div>
+      <div class="chat-ctx js-ctx" hidden></div>
+      <div class="field chat-field">
+        <textarea id="chatInput" rows="1" placeholder="对这份行程说点什么…" aria-label="输入想改的内容"></textarea>
+        <button class="field-mic" data-act="mic" aria-label="语音输入" title="语音输入"><span data-icon="mic" data-size="17"></span></button>
+        <button class="send-btn" id="chatSend" data-act="send" data-input="chatInput" aria-label="发送"><span data-icon="send" data-size="17"></span></button>
+      </div>
+    </footer>
+  </aside>
+
+  <!-- ===== 移动：全屏对话 sheet ===== -->
+  <section class="mchat" id="mChat" aria-label="问问 Trace 对话" aria-hidden="true">
+    <header class="mchat-head">
+      <button class="icon-btn" data-act="chat-close" aria-label="关闭对话"><span data-icon="back"></span></button>
+      <span class="chat-avatar" data-icon="sparkle" data-size="18"></span>
+      <div class="chat-id">
+        <div class="chat-name">问问 Trace</div>
+        <span class="chat-sub" data-chat-context>正在看 Day 2 · 待确认</span>
+      </div>
+      <button class="icon-btn" data-act="mic" aria-label="语音输入"><span data-icon="mic"></span></button>
+    </header>
+    <div class="chat-stream js-stream" aria-live="polite"></div>
+    <div class="chat-patch js-patch" hidden></div>
+    <footer class="chat-foot mchat-foot">
+      <div class="chat-suggests js-suggests"></div>
+      <div class="chat-ctx js-ctx" hidden></div>
+      <div class="field chat-field">
+        <textarea id="mChatInput" rows="1" placeholder="对这份行程说点什么…" aria-label="输入想改的内容"></textarea>
+        <button class="field-mic" data-act="mic" aria-label="语音输入" title="语音输入"><span data-icon="mic" data-size="17"></span></button>
+        <button class="send-btn" data-act="send" data-input="mChatInput" aria-label="发送"><span data-icon="send" data-size="17"></span></button>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ===== 右侧滑页：全部行程 / 预订清单 ===== -->
+  <div class="scrim" id="sideScrim" hidden></div>
+  <aside class="side-page" id="sidePage" aria-label="侧页" aria-hidden="true">
+    <header class="side-head">
+      <div class="side-title">
+        <h2 id="sideTitle">全部行程</h2>
+        <span id="sideSub">大理 5 天 · 18 站</span>
+      </div>
+      <button class="icon-btn" data-act="close-side" aria-label="关闭侧页"><span data-icon="x"></span></button>
+    </header>
+    <div class="side-body" id="sideBody"></div>
+    <footer class="side-foot" id="sideFoot"></footer>
+  </aside>
+
+  <!-- ===== 设计说明抽屉 ===== -->
+  <div class="scrim" id="notesScrim" hidden></div>
+  <aside class="notes" id="notes" aria-label="设计说明" aria-hidden="true">
+    <div class="notes-head">
+      <div class="notes-heading">
+        <h2>设计说明 · 地图主线</h2>
+        <span class="tiny muted">方案 C · 8 条关键决策</span>
+      </div>
+      <button class="icon-btn" data-act="close-notes" aria-label="关闭设计说明"><span data-icon="x"></span></button>
+    </div>
+    <div class="notes-body">
+      <p class="notes-lead">如果旅行先看地图，界面就应该把地图当作家，而不是把它塞进一个分栏。</p>
+
+      <div class="note-item">
+        <b>1</b>
+        <div>
+          <h3>地图先出场</h3>
+          <p>首屏就是整张大理地图，5 天路线都在纸上；行程不是入口，而是地图上的抽屉。旅行最先要回答的问题是「在哪、顺不顺路」。</p>
+        </div>
+      </div>
+      <div class="note-item">
+        <b>2</b>
+        <div>
+          <h3>「已确认 1/5」只有一个真源 <span class="hotspot">2</span></h3>
+          <p>进度只出现在左上品牌卡和全部行程里，点它直达天级列表。天状态只标在天 tab 上，不再有「当前天」的第二套开关。</p>
+        </div>
+      </div>
+      <div class="note-item">
+        <b>3</b>
+        <div>
+          <h3>对话是覆盖层，不是第三栏 <span class="hotspot">3</span></h3>
+          <p>需要 AI 时把右侧 / 全屏让给它，关掉地图立刻回来。地图不被常驻分栏切碎，长对话也不用和地图挤同一屏。</p>
+        </div>
+      </div>
+      <div class="note-item">
+        <b>4</b>
+        <div>
+          <h3>三档 sheet 覆盖 90% 的使用场景</h3>
+          <p>peek 只留「今天去哪」的一句话，half 看得到站点列表，full 露出确认按钮；拖拽跟手、松手吸附、轻点把手循环，单手就能完成看和确认。</p>
+        </div>
+      </div>
+      <div class="note-item">
+        <b>5</b>
+        <div>
+          <h3>AI 改动必须留痕</h3>
+          <p>被改过的站点挂 diff 角标和原时间，面板与对话里都留「已更新 · 撤销」。撤销真的回滚时间——我们不接受 AI 悄悄改行程。</p>
+        </div>
+      </div>
+      <div class="note-item">
+        <b>6</b>
+        <div>
+          <h3>冲突就地处理</h3>
+          <p>限行、索道这类冲突挂在当天摘要里，并直接给出「让 AI 处理」，不藏进更多菜单。处理完还在原地，不需要重新找上下文。</p>
+        </div>
+      </div>
+      <div class="note-item">
+        <b>7</b>
+        <div>
+          <h3>颜色把地图和列表缝在一起</h3>
+          <p>站点序号、路线和列表圆点共用同一套天色相，点哪一行地图就亮哪一个 marker。移动端也靠它把 sheet 和地图连成一张图。</p>
+        </div>
+      </div>
+      <div class="note-item">
+        <b>8</b>
+        <div>
+          <h3>我们接受的代价</h3>
+          <p>长对话规划被弱化了：连续追问、从零规划不如方案 A 顺手；桌面左侧 360 + 右侧 400 会把地图压成中间一条。原型里的缩放是 CSS scale，不是真实地图瓦片。</p>
+        </div>
+      </div>
+
+      <div class="notes-foot">对照：A 对话主线 / B 行程书主线 / <b>C 地图主线</b></div>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <span class="toast-msg" id="toastMsg"></span>
+    <button class="toast-act" id="toastAct" hidden>撤销</button>
+    <button class="toast-close" id="toastClose" aria-label="关闭提示"><span data-icon="x" data-size="14"></span></button>
+  </div>
+
+</div>
+
+<script src="../shared/icons.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/map.js"></script>
+<script src="../shared/chat.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>

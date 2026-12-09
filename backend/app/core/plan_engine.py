@@ -13,19 +13,28 @@ to the model as a tool error and *does not persist* anything.
 from __future__ import annotations
 
 import copy
+import re
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timezone
 from enum import StrEnum
 from typing import Any
 
 from pydantic import ValidationError
 
+from app.core.lifecycle import (
+    DayTransitionError,
+    add_decision,
+    apply_day_status_transition,
+    sync_trip_status_after_mutation,
+)
 from app.core.opening_hours import hydrate_opening_hours
 from app.core.validator import build_diff, hard_errors
 from app.schemas.plan import (
     Activity,
     Constraints,
     Day,
+    DayStatus,
+    PlanFlow,
     Revision,
     Rhythm,
     Stop,
@@ -45,6 +54,8 @@ class OpType(StrEnum):
     INSERT_ACTIVITY = "insert_activity"
     SET_DAY_RHYTHM = "set_day_rhythm"
     SET_CONSTRAINTS = "set_constraints"
+    #: 显式状态迁移（骨架修正 / 大改回退）。服务端仍按迁移图校验。
+    SET_DAY_STATUS = "set_day_status"
 
 
 class PlanValidationError(Exception):
@@ -128,8 +139,14 @@ def draft_trip(
     known_refs: set[str] | None = None,
     opening_hours_payloads: dict[str, dict[str, Any]] | None = None,
     policy: str = "legacy",
+    flow: str = "legacy",
 ) -> tuple[Trip, list[dict[str, Any]]]:
-    """Create the first version, or replace the plan wholesale with a new version."""
+    """Create the first version, or replace the plan wholesale with a new version.
+
+    `policy="agent"` + `flow="progressive"` 时这次写入是 **S3 骨架**：
+    每天只有主题 / 过夜地 / 锚点，status=skeleton；带时间窗、门票、餐饮块的
+    载荷会被拒绝（progressive-plan 01 §3.1）。
+    """
     if not isinstance(payload, dict):
         raise PlanValidationError(["draft_itinerary 的 trip 必须是对象"])
     data = copy.deepcopy(payload)
@@ -151,16 +168,34 @@ def draft_trip(
     # ensure ids exist for the model's convenience, but never touch existing ones
     for day in data.get("days", []):
         for stop in day.get("stops", []):
-            stop.setdefault("stop_id", _new_stop_id())
+            if not stop.get("stop_id"):
+                stop["stop_id"] = _new_stop_id()
             for act in stop.get("activities", []):
-                act.setdefault("activity_id", _new_activity_id())
+                if not act.get("activity_id"):
+                    act["activity_id"] = _new_activity_id()
         # 初版按时间排：卡片流、地图编号、抽屉都依赖数组顺序体现先后
         _sort_day_by_time(day)
 
+    data["plan_flow"] = flow
     try:
         new_trip = Trip.model_validate(data)
     except ValidationError as exc:
         raise PlanValidationError([str(e) for e in exc.errors()]) from exc
+
+    # 服务端持有、模型不应重写的状态：整份 draft 替换 Trip 时必须保住。
+    # （S1.5 景点清单 + decision_log；否则写骨架一次就把锁定清单丢了）
+    new_trip.spot_candidates = [
+        item.model_copy(deep=True) for item in existing.spot_candidates
+    ]
+    new_trip.spot_selection = existing.spot_selection.model_copy(deep=True)
+    new_trip.spots_confirmed = existing.spots_confirmed
+    new_trip.locked_spot_ids = list(existing.locked_spot_ids)
+    new_trip.decision_log = list(existing.decision_log)
+    if existing.spots_confirmed and existing.locked_spot_ids:
+        _preserve_locked_must_go(existing, new_trip)
+
+    if policy == "agent" and flow == PlanFlow.PROGRESSIVE:
+        _mark_skeleton_draft(new_trip)
 
     # 营业时间：模型只引用 source_ref，值由服务端从登记簿回填（02 §3.2）
     missing_hours = hydrate_opening_hours(new_trip, opening_hours_payloads)
@@ -174,6 +209,7 @@ def draft_trip(
     if errors:
         raise PlanValidationError(errors)
 
+    sync_trip_status_after_mutation(new_trip)
     old = existing
     new_trip.revision_log = list(existing.revision_log) + [
         Revision(
@@ -201,6 +237,12 @@ def apply_ops(
     known_refs: set[str] | None = None,
     opening_hours_payloads: dict[str, dict[str, Any]] | None = None,
     policy: str = "legacy",
+    scope_days: set[int] | None = None,
+    confirm_memo: str | None = None,
+    memo_day: int | None = None,
+    decision_note: str | None = None,
+    turn_id: str | None = None,
+    rest_direct: bool = False,
 ) -> tuple[Trip, list[dict[str, Any]], dict[str, Any]]:
     if not ops:
         raise PlanValidationError(["ops 不能为空"])
@@ -208,6 +250,17 @@ def apply_ops(
     changed_stops: set[str] = set()
     changed_activities: set[str] = set()
     changed_days: set[int] = set()
+    # 结构变动（增删/改活动、增删 stop）后按时间重排；显式 reorder 的天不重排，
+    # 保留用户/模型明确指定的顺序。
+    structure_changed_days: set[int] = set()
+    explicit_order_days: set[int] = set()
+    requested_status: dict[int, DayStatus] = {}
+    constraints_changed = False
+
+    # 作用域校验先跑（02 §5 第 4 条）：越权触碰已确认天直接拒绝，
+    # 不做任何修改，引导 agent 走征求卡。
+    if scope_days is not None:
+        _check_scope(trip, ops, scope_days)
 
     for idx, raw in enumerate(ops):
         if not isinstance(raw, dict):
@@ -239,22 +292,30 @@ def apply_ops(
                 changed_stops.add(stop_id)
                 changed_activities.update(a.activity_id for a in stop.activities)
                 changed_days.add(day.day_index)
+                structure_changed_days.add(day.day_index)
 
             elif op == OpType.INSERT_STOP:
                 day = find_day(trip, int(raw.get("day_index", 0)))
                 stop_data = copy.deepcopy(raw.get("stop") or {})
-                stop_data.setdefault("stop_id", _new_stop_id())
+                if not stop_data.get("stop_id"):
+                    stop_data["stop_id"] = _new_stop_id()
+                for act in stop_data.get("activities") or []:
+                    if isinstance(act, dict) and not act.get("activity_id"):
+                        act["activity_id"] = _new_activity_id()
                 if any(s.stop_id == stop_data["stop_id"] for s in day.stops):
                     raise PlanValidationError([f"stop_id 已存在：{stop_data['stop_id']}"], idx)
                 at_seq = int(raw.get("at_seq", len(day.stops) + 1))
+                at_seq = max(1, min(at_seq, len(day.stops) + 1))
                 stop_data["seq"] = at_seq
                 new_stop = Stop.model_validate(stop_data)
-                day.stops.append(new_stop)
-                day.stops.sort(key=lambda s: (s.seq, s.stop_id))
+                # 按 at_seq 插入位置，而不是 append 后按 (seq, stop_id) 排序：
+                # 同一 seq 时按 id 排序会把「后插入的出发地」排到目的地后面。
+                day.stops.insert(at_seq - 1, new_stop)
                 _resequence(day)
                 changed_stops.add(new_stop.stop_id)
                 changed_activities.update(a.activity_id for a in new_stop.activities)
                 changed_days.add(day.day_index)
+                structure_changed_days.add(day.day_index)
 
             elif op == OpType.REORDER:
                 day = find_day(trip, int(raw.get("day_index", 0)))
@@ -268,6 +329,7 @@ def apply_ops(
                 _resequence(day)
                 changed_stops.update(stop_ids)
                 changed_days.add(day.day_index)
+                explicit_order_days.add(day.day_index)
 
             elif op == OpType.UPDATE_ACTIVITY:
                 activity_id = raw.get("activity_id")
@@ -290,6 +352,7 @@ def apply_ops(
                 changed_activities.add(activity_id)
                 changed_stops.add(stop.stop_id)
                 changed_days.add(day.day_index)
+                structure_changed_days.add(day.day_index)
 
             elif op == OpType.REMOVE_ACTIVITY:
                 activity_id = raw.get("activity_id")
@@ -301,6 +364,7 @@ def apply_ops(
                 changed_activities.add(act.activity_id)
                 changed_stops.add(stop.stop_id)
                 changed_days.add(day.day_index)
+                structure_changed_days.add(day.day_index)
 
             elif op == OpType.INSERT_ACTIVITY:
                 stop_id = raw.get("stop_id")
@@ -308,16 +372,21 @@ def apply_ops(
                     raise PlanValidationError(["insert_activity 缺少 stop_id"], idx)
                 day, stop = find_stop(trip, stop_id)
                 act_data = copy.deepcopy(raw.get("activity") or {})
-                act_data.setdefault("activity_id", _new_activity_id())
+                if not act_data.get("activity_id"):
+                    act_data["activity_id"] = _new_activity_id()
                 if any(a.activity_id == act_data["activity_id"] for a in stop.activities):
                     raise PlanValidationError([f"activity_id 已存在：{act_data['activity_id']}"], idx)
-                act_data["seq"] = int(raw.get("at_seq", len(stop.activities) + 1))
+                at_seq = int(raw.get("at_seq", len(stop.activities) + 1))
+                at_seq = max(1, min(at_seq, len(stop.activities) + 1))
+                act_data["seq"] = at_seq
                 new_act = Activity.model_validate(act_data)
-                stop.activities.append(new_act)
-                stop.activities.sort(key=lambda a: (a.seq, a.activity_id))
+                stop.activities.insert(at_seq - 1, new_act)
+                for seq, act in enumerate(stop.activities, start=1):
+                    act.seq = seq
                 changed_activities.add(new_act.activity_id)
                 changed_stops.add(stop.stop_id)
                 changed_days.add(day.day_index)
+                structure_changed_days.add(day.day_index)
 
             elif op == OpType.SET_DAY_RHYTHM:
                 day = find_day(trip, int(raw.get("day_index", 0)))
@@ -325,7 +394,25 @@ def apply_ops(
                 day.rhythm = rhythm
                 changed_days.add(day.day_index)
 
+            elif op == OpType.SET_DAY_STATUS:
+                day_index = int(raw.get("day_index", 0))
+                target_raw = str(raw.get("status") or "").strip().lower()
+                try:
+                    target = DayStatus(target_raw)
+                except ValueError as exc:
+                    raise PlanValidationError(
+                        [f"未知的 day.status：{target_raw}（只能是 skeleton/proposed/confirmed）"], idx
+                    ) from exc
+                if target == DayStatus.CONFIRMED:
+                    raise PlanValidationError(
+                        ["confirm 只能由用户在行程卡上点「确定」（PATCH .../confirm），agent 不能写"], idx
+                    )
+                apply_day_status_transition(trip, day_index, target, source="agent")
+                requested_status[day_index] = target
+                changed_days.add(day_index)
+
             elif op == OpType.SET_CONSTRAINTS:
+                constraints_changed = True
                 patch = raw.get("patch") or {}
                 _ensure_fields(patch, CONSTRAINT_PATCH_FIELDS, "set_constraints.patch", idx)
                 data = trip.constraints.model_dump()
@@ -338,6 +425,72 @@ def apply_ops(
             raise
         except (ValidationError, ValueError, TypeError) as exc:
             raise PlanValidationError([f"第 {idx + 1} 个 op 参数不合法：{exc}"], idx) from exc
+
+    downgraded = _apply_status_transitions(
+        trip, changed_days, requested_status, existing, rest_direct=rest_direct
+    )
+    if constraints_changed:
+        # constraints 直改（预算/日期等）→ 全 trip 终验级校验：
+        # error 落在哪些天就降级哪些天（02 §7）
+        from app.core.validator import ConflictSeverity, validate_and_derive
+
+        derived = validate_and_derive(trip)
+        for day in trip.days:
+            if day.status != DayStatus.CONFIRMED:
+                continue
+            if any(
+                conflict.severity == ConflictSeverity.ERROR
+                and conflict.day_index == day.day_index
+                for conflict in derived.conflicts
+            ):
+                day.status = DayStatus.PROPOSED
+                downgraded.append(day.day_index)
+        sync_trip_status_after_mutation(trip)
+
+    # 骨架修正/大改：被回退到 skeleton 的天，其后未确认的天也跟着回退
+    # （01 §6.3 / 02 §5：服务端按 ops 推导波及范围；confirmed 天绝不自动动）
+    for day_index, target in sorted(requested_status.items()):
+        if target != DayStatus.SKELETON:
+            continue
+        for later in trip.days:
+            if later.day_index <= day_index:
+                continue
+            if later.status in {DayStatus.SKELETON, DayStatus.PROPOSED}:
+                later.status = DayStatus.SKELETON
+                later.confirm_memo = None
+                changed_days.add(later.day_index)
+
+    if confirm_memo:
+        target = memo_day
+        if target is None and len(changed_days) == 1:
+            target = next(iter(changed_days))
+        if target is None:
+            raise PlanValidationError(
+                ["confirm_memo 需要同时给出 day_index（或本回合只改了一天）"]
+            )
+        day = trip.find_day(target)
+        if day is None:
+            raise PlanValidationError([f"找不到 Day {target}"])
+        day.confirm_memo = confirm_memo.strip()[:1000]
+
+    if decision_note:
+        add_decision(
+            trip,
+            "replan",
+            decision_note,
+            day_index=next(iter(sorted(changed_days))) if len(changed_days) == 1 else None,
+            turn_id=turn_id,
+        )
+
+    # 增量插入/修改后按当天活动开始时间重排 stops / activities。
+    # 显式 reorder 的天保留原顺序；否则「先插目的地、后插出发地」会让卡片和
+    # 地图编号整体倒序（实测 Day 2 出现 16:20 → 13:20 → 08:40）。
+    for day in trip.days:
+        if (
+            day.day_index in structure_changed_days
+            and day.day_index not in explicit_order_days
+        ):
+            _sort_day_chronologically(day)
 
     trip.version = existing.version + 1
     trip.updated_at = _now_iso()
@@ -355,6 +508,7 @@ def apply_ops(
         "day_indexes": sorted(changed_days),
         "stop_ids": sorted(changed_stops),
         "activity_ids": sorted(changed_activities),
+        "downgraded_days": downgraded,
     }
     trip.revision_log = list(existing.revision_log) + [
         Revision(
@@ -370,6 +524,143 @@ def apply_ops(
     ]
     diff = build_diff(existing, trip)
     return trip, diff, changed
+
+
+def _day_filled(day: Day) -> bool:
+    """这一天是否已经有实质内容（活动/时间窗）。骨架天 = 只有锚点，没有活动。"""
+    return any(stop.activities for stop in day.stops)
+
+
+def _norm_poi_name(value: str | None) -> str:
+    return re.sub(r"\s+", "", (value or "")).lower()
+
+
+def _preserve_locked_must_go(existing: Trip, new_trip: Trip) -> None:
+    """draft_itinerary 整份替换 Trip 时，把已锁定的景点清单并回 must_go。
+
+    模型写骨架时通常只记得业务上要写的 must_go（如独库公路），不会抄一遍
+    锁定清单；这里由服务端补齐，保证「锁定 = 必去」的硬约束不丢。
+    """
+    locked_names = {
+        _norm_poi_name(item.name) for item in existing.locked_spot_candidates
+    }
+    current = {
+        _norm_poi_name(ref.name): ref for ref in new_trip.constraints.must_go
+    }
+    for ref in existing.constraints.must_go:
+        key = _norm_poi_name(ref.name)
+        if key not in locked_names or key in current:
+            continue
+        new_trip.constraints.must_go.append(ref.model_copy(deep=True))
+        current[key] = ref
+
+
+def _mark_skeleton_draft(trip: Trip) -> None:
+    """S3 骨架写入：只允许主题 + 过夜地 + 0–3 锚点（progressive-plan 01 §3.1）。"""
+    for day in trip.days:
+        if _day_filled(day):
+            raise PlanValidationError(
+                [
+                    f"Day {day.day_index} 带了 activity：骨架阶段只能写主题、过夜地与 0–3 个锚点"
+                    "（没有时间窗/门票/餐饮块）。细化请用 update_itinerary 逐天写。"
+                ]
+            )
+        if len(day.stops) > 3:
+            raise PlanValidationError(
+                [f"Day {day.day_index} 有 {len(day.stops)} 个锚点，骨架最多 3 个"]
+            )
+        day.status = DayStatus.SKELETON
+        day.confirm_memo = None
+
+
+def _op_days(trip: Trip, raw: dict[str, Any]) -> set[int]:
+    """一个 op 会触及哪些天（作用域校验用）。"""
+    name = raw.get("op")
+    if name in {
+        OpType.INSERT_STOP,
+        OpType.REORDER,
+        OpType.SET_DAY_RHYTHM,
+        OpType.SET_DAY_STATUS,
+    }:
+        try:
+            return {int(raw.get("day_index", 0))}
+        except (TypeError, ValueError):
+            return set()
+    if name in {OpType.UPDATE_STOP, OpType.REMOVE_STOP}:
+        found = trip.find_stop(str(raw.get("stop_id") or ""))
+        return {found[0].day_index} if found else set()
+    if name in {OpType.UPDATE_ACTIVITY, OpType.REMOVE_ACTIVITY}:
+        found = trip.find_activity(str(raw.get("activity_id") or ""))
+        return {found[0].day_index} if found else set()
+    if name == OpType.INSERT_ACTIVITY:
+        found = trip.find_stop(str(raw.get("stop_id") or ""))
+        return {found[0].day_index} if found else set()
+    return set()
+
+
+def _check_scope(trip: Trip, ops: list[dict[str, Any]], scope_days: set[int]) -> None:
+    """单天作用域（02 §5 第 4 条）：越权触碰别的天直接拒绝，不做任何修改。"""
+    touched: set[int] = set()
+    for raw in ops:
+        if isinstance(raw, dict):
+            touched |= _op_days(trip, raw)
+    outside = sorted(day for day in touched if day not in scope_days)
+    if outside:
+        raise PlanValidationError(
+            [
+                "作用域校验拒绝：本回合只允许改 Day "
+                + "、".join(str(d) for d in sorted(scope_days))
+                + "，但 ops 触碰了 Day "
+                + "、".join(str(d) for d in outside)
+                + "。改其他天前先发征求卡（ask_user purpose=conflict）拿到用户同意。"
+            ]
+        )
+
+
+def _day_has_errors(trip: Trip, day_index: int) -> bool:
+    from app.core.validator import ConflictSeverity, validate_and_derive
+
+    derived = validate_and_derive(trip)
+    return any(
+        c.severity == ConflictSeverity.ERROR
+        and (c.day_index is None or c.day_index in {day_index, day_index + 1})
+        for c in derived.conflicts
+    )
+
+
+def _apply_status_transitions(
+    trip: Trip,
+    changed_days: set[int],
+    requested: dict[int, DayStatus],
+    existing: Trip,
+    *,
+    rest_direct: bool = False,
+) -> list[int]:
+    """改动落点天的状态迁移（progressive-plan 02 §2.1）。"""
+    downgraded: list[int] = []
+    for day_index in sorted(changed_days):
+        day = trip.find_day(day_index)
+        if day is None or day_index in requested:
+            continue
+        try:
+            if day.status == DayStatus.CONFIRMED:
+                if rest_direct and not _day_has_errors(trip, day_index):
+                    # REST 直改且无 error = 用户亲手改的 = 隐式确认（02 §7）
+                    continue
+                # 已确认天被改动：自动降级 proposed，重新走确认（Q8b）
+                apply_day_status_transition(trip, day_index, DayStatus.PROPOSED, source="agent")
+                downgraded.append(day_index)
+            elif day.status == DayStatus.SKELETON and _day_filled(day):
+                if trip.plan_flow == PlanFlow.PROGRESSIVE and not trip.skeleton_confirmed:
+                    raise PlanValidationError(
+                        ["骨架还没有经过用户确认，不能把任何一天写成细化内容。"
+                         "先把天级摘要卡发出去，等用户点「可以，开始细化」。"]
+                    )
+                apply_day_status_transition(trip, day_index, DayStatus.PROPOSED, source="agent")
+        except DayTransitionError as exc:
+            raise PlanValidationError([exc.message]) from exc
+    sync_trip_status_after_mutation(trip)
+    return downgraded
 
 
 UNSOURCED_NOTE = "票价/渠道/班次未核实（没有工具来源），已置空"
@@ -505,12 +796,37 @@ def _ensure_fields(patch: dict[str, Any], allowed: set[str], where: str, idx: in
 
 
 def _resequence(day: Day) -> None:
+    """按当前列表顺序重写 seq；调用方负责把列表排成想要的顺序。"""
     for i, stop in enumerate(day.stops, start=1):
         stop.seq = i
-        for j, act in enumerate(
-            sorted(stop.activities, key=lambda a: (a.seq, a.activity_id)), start=1
-        ):
+        for j, act in enumerate(stop.activities, start=1):
             act.seq = j
+
+
+def _sort_day_chronologically(day: Day) -> None:
+    """按当天活动开始时间重排 stops / activities（显式 reorder 的天不调用）。"""
+    if not any(stop.activities for stop in day.stops):
+        # 骨架天没有时间窗：锚点顺序由用户/模型决定，不能按 stop_id 乱排。
+        return
+    for stop in day.stops:
+        stop.activities.sort(
+            key=lambda act: (
+                act.time_window.start if act.time_window else time.max,
+                act.activity_id,
+            )
+        )
+
+    original_order = {stop.stop_id: index for index, stop in enumerate(day.stops)}
+
+    def stop_start(stop: Stop) -> tuple[int, time, int]:
+        starts = [act.time_window.start for act in stop.activities if act.time_window]
+        rank = original_order.get(stop.stop_id, 0)
+        if not starts:
+            return (1, time.max, rank)
+        return (0, min(starts), rank)
+
+    day.stops.sort(key=stop_start)
+    _resequence(day)
 
 
 def draft_from_template(

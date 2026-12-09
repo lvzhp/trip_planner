@@ -115,6 +115,30 @@ class Pace(StrEnum):
     INTENSE = "intense"
 
 
+class DayStatus(StrEnum):
+    """天的生命周期（progressive-plan 02 §2.1）。
+
+    ``CONFIRMED`` 是默认值 = 旧数据零迁移语义：老 trip 是已生成的成品，
+    打开即用、可分享。新流程（progressive）从 ``SKELETON`` 开始。
+    """
+
+    SKELETON = "skeleton"  # 骨架：只有主题+过夜地+锚点，校验豁免期
+    PROPOSED = "proposed"  # 已填充细节，等用户点「确定」
+    CONFIRMED = "confirmed"  # 用户明确同意过当前内容
+
+
+class TripStatus(StrEnum):
+    PLANNING = "planning"  # 还有未 confirmed 的天（或终验未过）
+    COMPLETE = "complete"  # 全部 confirmed 且终验 error 清零
+
+
+class PlanFlow(StrEnum):
+    """哪套流程写入的行程（progressive-plan 05 §1.2）。"""
+
+    LEGACY = "legacy"  # 存量 trip：一次性生成的成品，不落入新硬约束
+    PROGRESSIVE = "progressive"  # 新建 trip：骨架 → 逐天填充 → 终验
+
+
 # --------------------------------------------------------------------------
 # 引用与基础结构
 # --------------------------------------------------------------------------
@@ -170,6 +194,68 @@ class Poi(BaseModel):
         default=None,
         description="search_poi 返回时服务端发的 ref id。缺坐标时此字段必填，否则校验器拒绝写入。",
     )
+
+
+class SpotCandidate(BaseModel):
+    """S1.5 候选景点（progressive-plan 06）。
+
+    结构化候选池：调研完成后先给一批候选，用户多选 + 补充，锁定后才允许写路线/骨架。
+    候选不是行程内容：``stop_id`` / 时间窗 / 门票都不在这里；它只负责「选哪些点」。
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    candidate_id: str = Field(description="稳定 ID（sc_xxx），多选卡的 option id 就是它")
+    name: str
+    #: 区域/片区（如「北疆 · 布尔津」），用于按区域分组展示与顺路判断
+    region: str | None = None
+    city: str | None = None
+    amap_poi_id: str | None = None
+    lng: float | None = None
+    lat: float | None = None
+    #: 一句话理由（来自调研/检索），不是模型自由发挥
+    why: str | None = None
+    suggested_hours: float | None = Field(
+        default=None, ge=0.25, le=48, description="建议停留时长（小时），粗估即可"
+    )
+    tags: list[str] = Field(default_factory=list)
+    #: 每个候选至少一条可核实来源；坐标/POI 来源必须是本趟工具返回
+    source_refs: list[str] = Field(default_factory=list)
+    #: research = 调研候选；user = 用户补充（立即 search_poi 核实过）
+    origin: Literal["research", "user"] = "research"
+    #: 坐标缺失/事实待核实（前端显示「待定位」，不冒充已核实）
+    needs_verification: bool = False
+
+    def to_poi_ref(self) -> PoiRef:
+        """锁定后写进 constraints.must_go 的引用。"""
+        # 优先用坐标/工具来源，而不是调研 chunk（chunk 更适合作为理由出处）
+        ref = next(
+            (
+                item
+                for item in self.source_refs
+                if item.startswith(("poi:", "tool:", "route:"))
+            ),
+            self.source_refs[0] if self.source_refs else None,
+        )
+        return PoiRef(
+            name=self.name,
+            amap_poi_id=self.amap_poi_id,
+            lng=self.lng,
+            lat=self.lat,
+            city=self.city,
+            source_ref=ref,
+        )
+
+
+class SpotSelection(BaseModel):
+    """用户在景点多选卡上的选择（服务端从结构化答案里落库，不靠模型转述）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    selected_ids: list[str] = Field(default_factory=list)
+    #: 用户在卡上补充的额外输入：候选外的景点名、特殊要求、备注
+    requirements: list[str] = Field(default_factory=list)
+    updated_at: str | None = None
 
 
 class TimeWindow(BaseModel):
@@ -475,6 +561,24 @@ class Day(BaseModel):
         description="作息窗口，一等字段 —— 功能3「我起晚了」的主要修改目标",
     )
     stops: list[Stop] = Field(default_factory=list)
+    #: progressive-plan 02 §2.1。默认 confirmed = 旧数据零迁移语义。
+    status: DayStatus = DayStatus.CONFIRMED
+    #: agent 提交 proposed 时预写的取舍说明；confirm 时搬进 decision_log 后置空。
+    confirm_memo: str | None = None
+    #: 骨架阶段的过夜地（区域名）。填充后以当天 stay 活动的 POI 为准，这里保留作展示。
+    overnight: str | None = None
+
+    @property
+    def is_skeleton(self) -> bool:
+        return self.status == DayStatus.SKELETON
+
+    @property
+    def is_proposed(self) -> bool:
+        return self.status == DayStatus.PROPOSED
+
+    @property
+    def is_confirmed(self) -> bool:
+        return self.status == DayStatus.CONFIRMED
 
 
 class Rhythm(BaseModel):
@@ -623,7 +727,9 @@ class AskUser(BaseModel):
 
     ask_id: str | None = None
     intro: str | None = None
-    purpose: Literal["opening", "outline", "conflict", "other"] = "other"
+    purpose: Literal[
+        "opening", "outline", "conflict", "skeleton", "spots", "spots_lock", "other"
+    ] = "other"
     questions: list[AskUserQuestion] = Field(default_factory=list)
     allow_note: bool = True
     allow_skip: bool = True
@@ -759,6 +865,8 @@ class Derived(BaseModel):
     booking_timeline: list[BookingItem] = Field(default_factory=list)
     budget_summary: BudgetSummary = Field(default_factory=BudgetSummary)
     conflicts: list[Conflict] = Field(default_factory=list, description="全行程冲突汇总，按严重度排序")
+    #: 天级状态汇总，供前端进度渲染（progressive-plan 02 §3）
+    per_day_status: dict[int, DayStatus] = Field(default_factory=dict)
     ok: bool = True
     today: date_t = Field(default_factory=date_t.today, description="服务端「今天」，用于预订逾期判断")
 
@@ -788,6 +896,27 @@ class Revision(BaseModel):
 # --------------------------------------------------------------------------
 
 
+class DecisionEntry(BaseModel):
+    """过程记忆一行（progressive-plan 02 §4，append-only）。
+
+    三个写入口全部由服务端把关：confirm 落库、``note_preference`` 工具、
+    replan（骨架修正/大改）摘要。`day_index=None` 表示 trip 级决策。
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    seq: int
+    day_index: int | None = None
+    kind: Literal["confirm", "preference", "replan"]
+    text: str
+    turn_id: str | None = None
+    created_at: str
+
+
+#: decision_log 上限：超出丢最旧的 preference，confirm/replan 永久保留（02 §2.2）
+DECISION_LOG_LIMIT = 200
+
+
 class Trip(BaseModel):
     """服务端持久状态，前端订阅。对话是协商通道，地图是渲染层，两者都读这一份。"""
 
@@ -801,6 +930,21 @@ class Trip(BaseModel):
     revision_log: list[Revision] = Field(default_factory=list)
     created_at: str | None = None
     updated_at: str | None = None
+    #: progressive-plan 02 §2.2：服务端推导维护，模型不可直写。
+    status: TripStatus = TripStatus.PLANNING
+    #: S3 骨架确认卡通过后置 true；服务端硬约束开关。
+    skeleton_confirmed: bool = False
+    #: 过程记忆（append-only）。
+    decision_log: list[DecisionEntry] = Field(default_factory=list)
+    #: 哪套流程写入的行程：存量 trip 不落入新硬约束（05 §1.2）。
+    plan_flow: PlanFlow = PlanFlow.LEGACY
+    #: S1.5 候选景点池（progressive-plan 06）：调研后先给候选，再锁定。
+    spot_candidates: list[SpotCandidate] = Field(default_factory=list)
+    spot_selection: SpotSelection = Field(default_factory=SpotSelection)
+    #: 用户明确同意「锁定景点清单」后置 true；写骨架/路线的服务端门禁。
+    spots_confirmed: bool = False
+    #: 锁定的候选 ID（与 constraints.must_go 同步；改清单时据此清理旧必去项）。
+    locked_spot_ids: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _normalize_order(self):
@@ -817,6 +961,28 @@ class Trip(BaseModel):
                     act.seq = k
         return self
 
+    @model_validator(mode="after")
+    def _derive_lifecycle(self):
+        """读时推导（progressive-plan 05 §1.1）—— 旧数据零迁移。
+
+        - 老 trip（plan_flow=legacy）全部天 confirmed → 视为骨架已确认，
+          打开即用，不落进新硬约束；
+        - 任何天降级 → ``status=planning``（服务端维护的唯一权威方向）；
+        - ``complete`` 需要终验：legacy 老数据按下述规则推导，progressive
+          由 confirm/终验端点显式写入（这里只在全部 confirmed 时保持）。
+        """
+        if not self.days:
+            self.status = TripStatus.PLANNING
+            return self
+        all_confirmed = all(day.status == DayStatus.CONFIRMED for day in self.days)
+        if all_confirmed and self.plan_flow == PlanFlow.LEGACY:
+            self.skeleton_confirmed = True
+            self.status = TripStatus.COMPLETE
+        elif not all_confirmed:
+            self.status = TripStatus.PLANNING
+        self.decision_log = trim_decision_log(self.decision_log)
+        return self
+
     # ---- 便捷遍历 ----
 
     def iter_stops(self):
@@ -830,6 +996,9 @@ class Trip(BaseModel):
                 for act in stop.activities:
                     yield day, stop, act
 
+    def find_day(self, day_index: int) -> Day | None:
+        return next((day for day in self.days if day.day_index == day_index), None)
+
     def find_stop(self, stop_id: str) -> tuple[Day, Stop] | None:
         for day, stop in self.iter_stops():
             if stop.stop_id == stop_id:
@@ -841,6 +1010,56 @@ class Trip(BaseModel):
             if act.activity_id == activity_id:
                 return day, stop, act
         return None
+
+    # ---- 景点确认阶段（progressive-plan 06） ----
+
+    def find_spot_candidate(self, candidate_id: str) -> SpotCandidate | None:
+        return next(
+            (c for c in self.spot_candidates if c.candidate_id == candidate_id), None
+        )
+
+    @property
+    def selected_spot_candidates(self) -> list[SpotCandidate]:
+        chosen = set(self.spot_selection.selected_ids)
+        return [c for c in self.spot_candidates if c.candidate_id in chosen]
+
+    @property
+    def locked_spot_candidates(self) -> list[SpotCandidate]:
+        chosen = set(self.locked_spot_ids)
+        return [c for c in self.spot_candidates if c.candidate_id in chosen]
+
+    # ---- 进度（progressive-plan 01 §7.4） ----
+
+    @property
+    def confirmed_count(self) -> int:
+        return sum(1 for day in self.days if day.status == DayStatus.CONFIRMED)
+
+    @property
+    def progress(self) -> dict[str, int]:
+        return {"confirmed": self.confirmed_count, "total": len(self.days)}
+
+    def next_skeleton_day(self) -> int | None:
+        pending = [d.day_index for d in self.days if d.status == DayStatus.SKELETON]
+        return min(pending) if pending else None
+
+    def next_unconfirmed_day(self) -> int | None:
+        pending = [d.day_index for d in self.days if d.status != DayStatus.CONFIRMED]
+        return min(pending) if pending else None
+
+
+def trim_decision_log(entries: list[DecisionEntry]) -> list[DecisionEntry]:
+    """上限 200：超出丢最旧的 preference，confirm/replan 永久保留。"""
+    if len(entries) <= DECISION_LOG_LIMIT:
+        return entries
+    keep: list[DecisionEntry] = []
+    overflow = len(entries) - DECISION_LOG_LIMIT
+    for entry in entries:
+        if overflow > 0 and entry.kind == "preference":
+            overflow -= 1
+            continue
+        keep.append(entry)
+    # 全是 confirm/replan 时只能截最旧的几条，保证内存有界
+    return keep[-DECISION_LOG_LIMIT:]
 
 
 # --------------------------------------------------------------------------

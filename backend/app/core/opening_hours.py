@@ -69,7 +69,21 @@ def hydrate_opening_hours(
         if payload is None:
             missing.append(stop.stop_id)
             continue
-        data = {**payload, "source_refs": refs}
+        # 登记簿 payload 里除了营业时间字段，还可能有 amap_business_time 等
+        # 展示用附属字段；OpeningHours 是 extra=forbid，必须白名单过滤。
+        allowed = {
+            "status",
+            "regular",
+            "closed_days",
+            "closed_dates",
+            "seasonal",
+            "reservation_required",
+            "note",
+            "evidence",
+            "authority",
+        }
+        data = {key: value for key, value in payload.items() if key in allowed}
+        data["source_refs"] = refs
         stop.opening_hours = OpeningHours.model_validate(data)
     return missing
 

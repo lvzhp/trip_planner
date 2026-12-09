@@ -1,32 +1,19 @@
 services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: trace-planner-postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: trace
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-trace}
-      POSTGRES_DB: trace_planner
-    ports:
-      - "5432:5432"
-    volumes:
-      - trace_pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U trace -d trace_planner"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
   app:
     build:
       context: .
       dockerfile: Dockerfile
+    image: trace-planner:${IMAGE_TAG:-latest}
     container_name: trace-planner-app
     restart: unless-stopped
+    # 只绑回环：外网一律经宿主 nginx 反代。容器端口直接对公网会绕过
+    # 宿主防火墙（docker 自己写 iptables），所以这里绝不能写成 "8010:8010"。
     ports:
-      - "8010:8010"
+      - "127.0.0.1:8010:8010"
     environment:
-      DATABASE_URL: postgresql://trace:${POSTGRES_PASSWORD:-trace}@postgres:5432/trace_planner
+      # PostgreSQL 由 /data/infra 的共享实例提供（三个项目共用一个实例、各自一个库）。
+      # 主机名 postgres 是 infra compose 的容器名，靠 external network 解析。
+      DATABASE_URL: postgresql://${PG_USER:-trace}:${PG_PASSWORD}@postgres:5432/${PG_DB:-trace_planner}
       DEMO_MODE: ${DEMO_MODE:-false}
       SEED_DEMO: ${SEED_DEMO:-false}
       DEMO_TODAY: ${DEMO_TODAY:-2026-04-26}
@@ -49,9 +36,8 @@ services:
       ALLOW_ORIGIN: ${ALLOW_ORIGIN:-http://127.0.0.1:8010,http://localhost:8010,capacitor://localhost,https://localhost}
     volumes:
       - trace_data:/workspace/backend/data
-    depends_on:
-      postgres:
-        condition: service_healthy
+    networks:
+      - infra
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/api/health', timeout=3)"]
       interval: 20s
@@ -60,5 +46,9 @@ services:
       start_period: 20s
 
 volumes:
-  trace_pgdata:
   trace_data:
+
+networks:
+  infra:
+    external: true
+    name: infra

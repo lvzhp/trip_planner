@@ -67,6 +67,30 @@ CREATE TABLE IF NOT EXISTS tool_cache (
     expires_at  TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_cache_expiry ON tool_cache(expires_at);
+CREATE TABLE IF NOT EXISTS places (
+    place_id    TEXT PRIMARY KEY,
+    amap_poi_id TEXT,
+    name        TEXT NOT NULL,
+    norm_name   TEXT NOT NULL,
+    city        TEXT,
+    city_norm   TEXT,
+    lng         REAL NOT NULL,
+    lat         REAL NOT NULL,
+    address     TEXT,
+    category    TEXT,
+    source_ref  TEXT,
+    raw         TEXT,
+    fetched_at  TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_places_norm ON places(norm_name);
+CREATE INDEX IF NOT EXISTS idx_places_city ON places(city_norm);
+CREATE INDEX IF NOT EXISTS idx_places_amap ON places(amap_poi_id);
+CREATE TABLE IF NOT EXISTS place_aliases (
+    alias_norm TEXT NOT NULL,
+    place_id   TEXT NOT NULL,
+    PRIMARY KEY (alias_norm, place_id)
+);
+CREATE INDEX IF NOT EXISTS idx_place_aliases ON place_aliases(alias_norm);
 CREATE TABLE IF NOT EXISTS route_legs (
     trip_id      TEXT NOT NULL,
     leg_id       TEXT NOT NULL,
@@ -127,6 +151,28 @@ CREATE TABLE IF NOT EXISTS source_registry (
 CREATE INDEX IF NOT EXISTS idx_sources_trip ON source_registry(trip_id);
 CREATE INDEX IF NOT EXISTS idx_sources_tool ON source_registry(tool);
 CREATE INDEX IF NOT EXISTS idx_comments_thread ON thread_comments(thread_id, created_at);
+CREATE TABLE IF NOT EXISTS research_chunks (
+    chunk_id     TEXT PRIMARY KEY,
+    trip_id      TEXT NOT NULL,
+    parent_ref   TEXT NOT NULL,
+    source_ref   TEXT NOT NULL,
+    origin       TEXT NOT NULL,
+    url          TEXT,
+    title        TEXT,
+    published_at TEXT,
+    chunk_index  INTEGER NOT NULL,
+    text         TEXT NOT NULL,
+    quote        TEXT,
+    kind         TEXT NOT NULL DEFAULT 'passage',
+    claim        TEXT,
+    finding_kind TEXT,
+    confidence   TEXT,
+    status       TEXT NOT NULL DEFAULT 'clue',
+    tags         TEXT,
+    created_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_chunks_trip ON research_chunks(trip_id);
+CREATE INDEX IF NOT EXISTS idx_chunks_parent ON research_chunks(parent_ref);
 """
 
 SCHEMA_POSTGRES = """
@@ -164,6 +210,30 @@ CREATE TABLE IF NOT EXISTS tool_cache (
     expires_at  TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_cache_expiry ON tool_cache(expires_at);
+CREATE TABLE IF NOT EXISTS places (
+    place_id    TEXT PRIMARY KEY,
+    amap_poi_id TEXT,
+    name        TEXT NOT NULL,
+    norm_name   TEXT NOT NULL,
+    city        TEXT,
+    city_norm   TEXT,
+    lng         REAL NOT NULL,
+    lat         REAL NOT NULL,
+    address     TEXT,
+    category    TEXT,
+    source_ref  TEXT,
+    raw         TEXT,
+    fetched_at  TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_places_norm ON places(norm_name);
+CREATE INDEX IF NOT EXISTS idx_places_city ON places(city_norm);
+CREATE INDEX IF NOT EXISTS idx_places_amap ON places(amap_poi_id);
+CREATE TABLE IF NOT EXISTS place_aliases (
+    alias_norm TEXT NOT NULL,
+    place_id   TEXT NOT NULL,
+    PRIMARY KEY (alias_norm, place_id)
+);
+CREATE INDEX IF NOT EXISTS idx_place_aliases ON place_aliases(alias_norm);
 CREATE TABLE IF NOT EXISTS route_legs (
     trip_id      TEXT NOT NULL,
     leg_id       TEXT NOT NULL,
@@ -224,6 +294,28 @@ CREATE TABLE IF NOT EXISTS source_registry (
 );
 CREATE INDEX IF NOT EXISTS idx_sources_trip ON source_registry(trip_id);
 CREATE INDEX IF NOT EXISTS idx_sources_tool ON source_registry(tool);
+CREATE TABLE IF NOT EXISTS research_chunks (
+    chunk_id     TEXT PRIMARY KEY,
+    trip_id      TEXT NOT NULL,
+    parent_ref   TEXT NOT NULL,
+    source_ref   TEXT NOT NULL,
+    origin       TEXT NOT NULL,
+    url          TEXT,
+    title        TEXT,
+    published_at TEXT,
+    chunk_index  INTEGER NOT NULL,
+    text         TEXT NOT NULL,
+    quote        TEXT,
+    kind         TEXT NOT NULL DEFAULT 'passage',
+    claim        TEXT,
+    finding_kind TEXT,
+    confidence   TEXT,
+    status       TEXT NOT NULL DEFAULT 'clue',
+    tags         JSONB,
+    created_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_chunks_trip ON research_chunks(trip_id);
+CREATE INDEX IF NOT EXISTS idx_chunks_parent ON research_chunks(parent_ref);
 """
 
 
@@ -674,6 +766,125 @@ class Database:
                 await db.execute("DELETE FROM tool_cache WHERE expires_at<$1", utcnow())
 
     # ------------------------------------------------------------------
+    # places（地点身份缓存 · 去重）
+    # ------------------------------------------------------------------
+    async def upsert_places(
+        self, rows: list[dict[str, Any]], aliases: list[tuple[str, str]]
+    ) -> None:
+        if not rows:
+            return
+        columns = (
+            "place_id",
+            "amap_poi_id",
+            "name",
+            "norm_name",
+            "city",
+            "city_norm",
+            "lng",
+            "lat",
+            "address",
+            "category",
+            "source_ref",
+            "raw",
+            "fetched_at",
+        )
+        values = [tuple(row.get(col) for col in columns) for row in rows]
+        async with self._write() as db:
+            if self.backend == "sqlite":
+                await db.executemany(
+                    """INSERT INTO places (place_id,amap_poi_id,name,norm_name,city,city_norm,lng,lat,address,category,source_ref,raw,fetched_at)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+                       ON CONFLICT(place_id) DO UPDATE SET
+                         amap_poi_id=excluded.amap_poi_id,name=excluded.name,norm_name=excluded.norm_name,
+                         city=excluded.city,city_norm=excluded.city_norm,lng=excluded.lng,lat=excluded.lat,
+                         address=excluded.address,category=excluded.category,source_ref=excluded.source_ref,
+                         raw=excluded.raw,fetched_at=excluded.fetched_at""",
+                    values,
+                )
+                if aliases:
+                    await db.executemany(
+                        "INSERT OR IGNORE INTO place_aliases (alias_norm,place_id) VALUES (?,?)",
+                        aliases,
+                    )
+                await db.commit()
+            else:
+                await db.executemany(
+                    """INSERT INTO places (place_id,amap_poi_id,name,norm_name,city,city_norm,lng,lat,address,category,source_ref,raw,fetched_at)
+                       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+                       ON CONFLICT(place_id) DO UPDATE SET
+                         amap_poi_id=EXCLUDED.amap_poi_id,name=EXCLUDED.name,norm_name=EXCLUDED.norm_name,
+                         city=EXCLUDED.city,city_norm=EXCLUDED.city_norm,lng=EXCLUDED.lng,lat=EXCLUDED.lat,
+                         address=EXCLUDED.address,category=EXCLUDED.category,source_ref=EXCLUDED.source_ref,
+                         raw=EXCLUDED.raw,fetched_at=EXCLUDED.fetched_at""",
+                    values,
+                )
+                if aliases:
+                    await db.executemany(
+                        "INSERT INTO place_aliases (alias_norm,place_id) VALUES ($1,$2) ON CONFLICT DO NOTHING",
+                        aliases,
+                    )
+
+    async def find_places(self, norms: list[str]) -> list[dict[str, Any]]:
+        """按归一化名称/别名找地点；exact=1 表示命中规范名。"""
+        norms = [norm for norm in dict.fromkeys(norms) if norm]
+        if not norms:
+            return []
+        async with self._read() as db:
+            if self.backend == "sqlite":
+                markers = ",".join("?" for _ in norms)
+                cur = await db.execute(
+                    f"SELECT *, 1 AS exact, NULL AS matched_alias FROM places WHERE norm_name IN ({markers})",
+                    norms,
+                )
+                exact = [dict(row) for row in await cur.fetchall()]
+                cur = await db.execute(
+                    f"""SELECT p.*, 0 AS exact, a.alias_norm AS matched_alias FROM places p
+                        JOIN place_aliases a ON a.place_id=p.place_id
+                        WHERE a.alias_norm IN ({markers})""",
+                    norms,
+                )
+                aliased = [dict(row) for row in await cur.fetchall()]
+            else:
+                markers = ",".join(f"${index + 1}" for index in range(len(norms)))
+                exact = [
+                    dict(row)
+                    for row in await db.fetch(
+                        f"SELECT *, 1 AS exact, NULL AS matched_alias FROM places WHERE norm_name IN ({markers})",
+                        *norms,
+                    )
+                ]
+                aliased = [
+                    dict(row)
+                    for row in await db.fetch(
+                        f"""SELECT p.*, 0 AS exact, a.alias_norm AS matched_alias FROM places p
+                            JOIN place_aliases a ON a.place_id=p.place_id
+                            WHERE a.alias_norm IN ({markers})""",
+                        *norms,
+                    )
+                ]
+        # 不在这里按 place_id 去重：同一 place 可能同时命中多个别名，
+        # 服务层需要看到「full alias」才能优先选完整别名，而不是先到的泛化别名。
+        return [*exact, *aliased]
+
+    async def list_tool_cache(self, tool_name: str) -> list[dict[str, Any]]:
+        async with self._read() as db:
+            if self.backend == "sqlite":
+                cur = await db.execute(
+                    "SELECT result FROM tool_cache WHERE tool_name=? ORDER BY fetched_at DESC",
+                    (tool_name,),
+                )
+                return [_loads(row["result"]) for row in await cur.fetchall()]
+            rows = await db.fetch(
+                "SELECT result FROM tool_cache WHERE tool_name=$1 ORDER BY fetched_at DESC",
+                tool_name,
+            )
+            out: list[dict[str, Any]] = []
+            for row in rows:
+                value = row["result"]
+                out.append(_loads(value) if isinstance(value, str) else dict(value))
+            return out
+
+    # ------------------------------------------------------------------
     # source registry（来源登记簿 · new-plan/01 §9.1、02 §5）
     # ------------------------------------------------------------------
     @staticmethod
@@ -797,6 +1008,87 @@ class Database:
             else:
                 rows = await db.fetch("SELECT source_ref FROM source_registry")
             return {r["source_ref"] for r in rows}
+
+    # ------------------------------------------------------------------
+    # research chunks（trip 级知识库 · progressive-plan 03 §2.1）
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _chunk_row(chunk: dict[str, Any]) -> tuple:
+        return (
+            chunk["chunk_id"],
+            chunk["trip_id"],
+            chunk["parent_ref"],
+            chunk.get("source_ref") or chunk["chunk_id"],
+            chunk.get("origin") or "fetch_guide",
+            chunk.get("url"),
+            chunk.get("title"),
+            chunk.get("published_at"),
+            int(chunk.get("chunk_index") or 1),
+            chunk["text"],
+            chunk.get("quote"),
+            chunk.get("kind") or "passage",
+            chunk.get("claim"),
+            chunk.get("finding_kind"),
+            chunk.get("confidence"),
+            chunk.get("status") or "clue",
+            _dumps(chunk.get("tags") or {}),
+            chunk.get("created_at") or utcnow(),
+        )
+
+    async def insert_chunks(self, chunks: list[dict[str, Any]]) -> None:
+        if not chunks:
+            return
+        rows = [self._chunk_row(chunk) for chunk in chunks]
+        async with self._write() as db:
+            if self.backend == "sqlite":
+                for row in rows:
+                    await db.execute(
+                        """INSERT OR REPLACE INTO research_chunks
+                           (chunk_id,trip_id,parent_ref,source_ref,origin,url,title,published_at,
+                            chunk_index,text,quote,kind,claim,finding_kind,confidence,status,tags,created_at)
+                           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                        row,
+                    )
+                await db.commit()
+            else:
+                for row in rows:
+                    await db.execute(
+                        """INSERT INTO research_chunks
+                           (chunk_id,trip_id,parent_ref,source_ref,origin,url,title,published_at,
+                            chunk_index,text,quote,kind,claim,finding_kind,confidence,status,tags,created_at)
+                           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+                           ON CONFLICT (chunk_id) DO UPDATE SET
+                             text=EXCLUDED.text, quote=EXCLUDED.quote, tags=EXCLUDED.tags,
+                             status=EXCLUDED.status""",
+                        row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7],
+                        row[8], row[9], row[10], row[11], row[12], row[13], row[14],
+                        row[15], _loads(row[16]), row[17],
+                    )
+
+    async def list_chunks(self, trip_id: str) -> list[dict[str, Any]]:
+        async with self._read() as db:
+            if self.backend == "sqlite":
+                cur = await db.execute(
+                    "SELECT * FROM research_chunks WHERE trip_id=? ORDER BY created_at, chunk_id",
+                    (trip_id,),
+                )
+                rows = await cur.fetchall()
+                out = []
+                for row in rows:
+                    item = dict(row)
+                    item["tags"] = _loads(row["tags"]) or {}
+                    out.append(item)
+                return out
+            rows = await db.fetch(
+                "SELECT * FROM research_chunks WHERE trip_id=$1 ORDER BY created_at, chunk_id",
+                trip_id,
+            )
+            out = []
+            for row in rows:
+                item = dict(row)
+                item["tags"] = row["tags"] or {}
+                out.append(item)
+            return out
 
     # ------------------------------------------------------------------
     # route legs（距离行 · mindtrip/06 §5、§13.4）

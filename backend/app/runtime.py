@@ -30,8 +30,6 @@ SECRET_FIELDS = {
     "tavily_api_key",
     # Jev 工具路由（01 §2）
     "jev_api_key",
-    # 社交线索抓取（01 §6）：登录墙平台默认关闭，部署者显式开启后才抓
-    "crawl4ai_token",
 }
 
 VALUE_FIELDS = {
@@ -50,22 +48,24 @@ VALUE_FIELDS = {
     "jev_endpoint",
     "jev_model",
     "social_digest_enabled",
-    "social_digest_login_enabled",
     "social_digest_platforms",
-    "crawl4ai_base_url",
+    "guide_max_urls",
     "subagent_model",
     "deepseek_search_enabled",
     "demo_mode",
     "seed_demo",
     "http_trust_env",
+    # 单次工具/路线预览超时（秒）；超时后已返回结果照常使用
+    "tool_timeout_seconds",
 }
+
+NUMBER_FIELDS = {"tool_timeout_seconds", "guide_max_urls"}
 
 BOOL_FIELDS = {
     "demo_mode",
     "seed_demo",
     "http_trust_env",
     "social_digest_enabled",
-    "social_digest_login_enabled",
     "deepseek_search_enabled",
 }
 PROVIDERS = {"mock", "deepseek", "qwen", "openai", "anthropic", "custom"}
@@ -110,6 +110,14 @@ class RuntimeSettingsStore:
                     continue
                 if field == "map_provider" and value not in MAP_PROVIDERS:
                     continue
+                if field in NUMBER_FIELDS:
+                    if not isinstance(value, (int, float)) or isinstance(value, bool):
+                        continue
+                    if field == "guide_max_urls":
+                        setattr(settings, field, int(value))
+                        continue
+                    setattr(settings, field, float(value))
+                    continue
                 if field not in BOOL_FIELDS and not isinstance(value, str):
                     continue
                 setattr(settings, field, value)
@@ -139,6 +147,14 @@ class RuntimeSettingsStore:
             elif field == "map_provider":
                 if value not in MAP_PROVIDERS:
                     raise RuntimeSettingsError(f"未知地图 provider：{value}")
+            elif field in NUMBER_FIELDS:
+                if not isinstance(value, (int, float)) or isinstance(value, bool):
+                    raise RuntimeSettingsError(f"{field} 必须是数字")
+                if field == "tool_timeout_seconds" and not (15 <= float(value) <= 900):
+                    raise RuntimeSettingsError("tool_timeout_seconds 必须在 15–900 秒之间")
+                if field == "guide_max_urls" and not (1 <= float(value) <= 100):
+                    raise RuntimeSettingsError("guide_max_urls 必须在 1–100 之间")
+                value = int(value) if field == "guide_max_urls" else float(value)
             elif not isinstance(value, str):
                 raise RuntimeSettingsError(f"{field} 必须是字符串")
             next_overrides[field] = value

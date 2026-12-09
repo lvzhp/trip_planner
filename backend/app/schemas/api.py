@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from datetime import date as date_t
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -37,6 +38,42 @@ class ChatRequest(BaseModel):
     ask_answers: list[AskUserAnswer] = Field(default_factory=list)
     ask_id: str | None = None
     model: ModelSelection | None = None
+    #: ``user`` = 用户发起；``system`` = 服务端自动推进（如「确定，继续下一天」）
+    origin: Literal["user", "system"] = "user"
+
+
+class ConfirmDayRequest(BaseModel):
+    """行程卡「确定」的请求体（progressive-plan 02 §8）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    note: str | None = Field(default=None, max_length=500)
+
+
+class SkeletonDayEdit(BaseModel):
+    """骨架编辑器的一天（progressive-plan 01 §3.2 的交互补强）。
+
+    `day_index=None` 表示新增天；`anchors` 只写名字，服务端沿用同名 stop 的
+    id / 坐标 / source_ref，新名字用 `poi:user:` 兜底（骨架允许无坐标）。
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    day_index: int | None = None
+    date: date_t | None = None
+    theme: str | None = Field(default=None, max_length=160)
+    overnight: str | None = Field(default=None, max_length=80)
+    anchors: list[str] = Field(default_factory=list, max_length=3)
+    requirement: str | None = Field(default=None, max_length=500)
+
+
+class SkeletonEditRequest(BaseModel):
+    """拖动 / 删除 / 新增 / 每天一句要求 → 服务端确定性改写骨架。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    days: list[SkeletonDayEdit] = Field(min_length=1, max_length=30)
+    note: str | None = Field(default=None, max_length=500)
 
 
 class CreateTripRequest(BaseModel):
@@ -162,6 +199,14 @@ class TripSummary(BaseModel):
     error_count: int = 0
     warning_count: int = 0
     done: bool = False
+    #: 渐进式规划进度（progressive-plan 04 §5）：列表页显示「规划中 3/8 · 已完成」
+    trip_status: str = "planning"
+    confirmed_days: int = 0
+    skeleton_confirmed: bool = False
+    #: S1.5 景点确认（progressive-plan 06）：列表页显示「景点确认 4/8」
+    spots_confirmed: bool = False
+    spot_candidates: int = 0
+    spots_selected: int = 0
     route_points: list[tuple[float, float]] = Field(default_factory=list)
 
 
@@ -215,7 +260,11 @@ class ConfigResponse(BaseModel):
     default_model: ModelSelection
     providers: list[dict[str, Any]]
     map_provider: str = "leaflet"
+    #: 单批读取攻略链接的上限（前端「参考攻略」卡跟随）
+    guide_max_urls: int = 30
     readonly_share: bool = False
+    #: S1.5 景点确认阶段门禁（progressive-plan 06）：用来确认运行时已加载新代码。
+    spot_stage_guard: bool = True
 
 
 class HealthResponse(BaseModel):

@@ -7,6 +7,7 @@ traced back to the tool call that produced it (docs §3.1).
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 from typing import Any
@@ -112,10 +113,28 @@ def _to_int(value: Any) -> int | None:
         return None
 
 
+#: 高德常见错误码 → 人能看懂的原因（工具时间线里直接展示，不把 CUQPS 甩给用户）
+AMAP_FRIENDLY_ERRORS = {
+    "10001": "高德 Key 不正确或已失效",
+    "10002": "高德账号没有该服务的权限",
+    "10003": "高德接口日访问量已超限",
+    "10004": "高德接口访问过于频繁（QPS 超限），已自动降速重试",
+    "10009": "高德 Key 无权访问该服务",
+    "10010": "高德 IP 白名单限制",
+    "10021": "高德接口并发/QPS 超限，已自动降速重试",
+    "10044": "高德账号日调用量/配额已用尽",
+}
+
+
 class AmapClient:
     def __init__(self, settings: Settings):
         self.settings = settings
         self.key = settings.amap_web_key
+        #: 高德 Web 服务个人 Key 的 QPS 很低：所有请求统一节流，避免并发预览
+        #: 把 plan_route 打成 10021。锁只负责“请求起点间隔”，不占住整个 HTTP 请求。
+        self._request_lock = asyncio.Lock()
+        self._last_request_at = 0.0
+        self._min_interval = 0.45
 
     @property
     def configured(self) -> bool:
@@ -124,6 +143,13 @@ class AmapClient:
     async def _get(self, path: str, params: dict[str, Any]) -> dict[str, Any]:
         if not self.key:
             raise AmapError("no_key", "未配置高德 Web 服务 key", retryable=False)
+        # 全局节流：同一 AmapClient 的所有请求按最小间隔排队
+        async with self._request_lock:
+            loop = asyncio.get_running_loop()
+            wait = self._min_interval - (loop.time() - self._last_request_at)
+            if wait > 0:
+                await asyncio.sleep(wait)
+            self._last_request_at = loop.time()
         q = {"key": self.key, "output": "json", **params}
         try:
             async with httpx.AsyncClient(timeout=15.0, trust_env=self.settings.http_trust_env) as client:
@@ -133,11 +159,13 @@ class AmapClient:
         except httpx.HTTPError as exc:
             raise AmapError("http_error", f"高德请求失败：{exc}", retryable=True) from exc
         if str(data.get("status")) != "1":
-            raise AmapError(
-                str(data.get("infocode") or "amap_error"),
-                str(data.get("info") or "高德接口返回错误"),
-                retryable=str(data.get("infocode")) in {"10004", "10021"},
+            code = str(data.get("infocode") or "amap_error")
+            info = str(data.get("info") or "高德接口返回错误")
+            friendly = AMAP_FRIENDLY_ERRORS.get(code)
+            message = (
+                f"{friendly}（{code}）" if friendly else f"高德接口返回错误（{code}）：{info}"
             )
+            raise AmapError(code, message, retryable=code in {"10004", "10021"})
         return data
 
     async def search_poi(
@@ -390,6 +418,10 @@ class AmapClient:
             "tolls": tolls,
             "toll_distance_km": toll_distance_km,
             "has_toll_road": has_toll_road,
+            "from_lng": round(float(origin[0]), 6),
+            "from_lat": round(float(origin[1]), 6),
+            "to_lng": round(float(destination[0]), 6),
+            "to_lat": round(float(destination[1]), 6),
             "polyline": _simplify_polyline(_extract_polyline(first, mode)),
         }
         payload["source_ref"] = _ref("route", payload)

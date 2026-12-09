@@ -202,6 +202,7 @@ def test_runtime_settings_masking_and_persistence(tmp_path):
                 "default_model": "deepseek-flash",
                 "map_provider": "amap",
                 "demo_mode": False,
+                "tool_timeout_seconds": 120,
             },
             "secrets": {"deepseek_api_key": "sk-secret-123456", "amap_js_key": "js-key-9876"},
         },
@@ -211,6 +212,8 @@ def test_runtime_settings_masking_and_persistence(tmp_path):
     assert public["secrets"]["deepseek_api_key"]["hint"].endswith("3456")
     assert "sk-secret-123456" not in json.dumps(public)
     assert settings.effective_map_provider == "amap"
+    assert settings.tool_timeout_seconds == 120.0
+    assert public["values"]["tool_timeout_seconds"] == 120
     assert path.stat().st_mode & 0o777 == 0o600
 
     # reload from disk into a fresh Settings object
@@ -243,6 +246,10 @@ def test_runtime_settings_rejects_bad_fields(tmp_path):
         store.update(settings, {"values": {"database_url": "postgres://evil"}})
     with pytest.raises(RuntimeSettingsError):
         store.update(settings, {"values": {"default_provider": "nope"}})
+    with pytest.raises(RuntimeSettingsError):
+        store.update(settings, {"values": {"tool_timeout_seconds": 5}})
+    with pytest.raises(RuntimeSettingsError):
+        store.update(settings, {"values": {"tool_timeout_seconds": "120"}})
 
 
 @pytest.mark.asyncio

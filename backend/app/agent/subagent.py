@@ -123,13 +123,19 @@ class ResearchRunner:
     def __init__(self, settings: Settings, registry: Any):
         self.settings = settings
         self.registry = registry
+        self._last_error: str | None = None
 
     # ------------------------------------------------------------------
     @property
     def available(self) -> bool:
         return bool(self.settings.llm_configured) and (
-            self.settings.default_provider or "mock"
+            self._provider_id() or "mock"
         ) != "mock"
+
+    def _provider_id(self) -> str:
+        # 跟随主 Agent 本回合选择的 provider（真实模式下选 DeepSeek 时子 Agent 也能跑）
+        override = getattr(self.registry, "research_provider", None)
+        return override or self.settings.default_provider or "mock"
 
     async def run(
         self,
@@ -183,8 +189,9 @@ class ResearchRunner:
         specs = [s for s in self.registry.specs if s.name in allowed]
         allowed = {s.name for s in specs}
         tools = [s.openai_tool() for s in specs]
-        model = self.settings.subagent_model or self.settings.default_model
-        provider = build_provider(self.settings, self.settings.default_provider)
+        override_model = getattr(self.registry, "research_model", None)
+        model = self.settings.subagent_model or override_model or self.settings.default_model
+        provider = build_provider(self.settings, self._provider_id())
 
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": SUBAGENT_SYSTEM},
@@ -251,11 +258,14 @@ class ResearchRunner:
         for step in range(self.settings.subagent_max_steps):
             response = await self._chat(provider, messages, tools, model)
             if response is None:
-                await record("error", summary="模型调用失败（重试后仍不可用）", ok=False)
+                reason = "模型调用失败（重试后仍不可用）" + (
+                    f"：{self._last_error}" if self._last_error else ""
+                )
+                await record("error", summary=reason, ok=False)
                 return await self._notify_failed(
                     task,
-                    "模型调用失败（重试后仍不可用）",
-                    _trace(task, model, steps, tool_calls, started, "failed", "模型调用失败"),
+                    reason,
+                    _trace(task, model, steps, tool_calls, started, "failed", reason),
                     sink,
                 )
             calls = list(response.tool_calls or [])
@@ -359,6 +369,7 @@ class ResearchRunner:
             )
 
         result = await self._validate(task, submitted, tool_calls)
+        await self._archive(task, result, trip_id)
         result.trace = _trace(
             task, model, steps, tool_calls, started, result.status.value, result.error
         )
@@ -464,16 +475,46 @@ class ResearchRunner:
         return None
 
     async def _chat(self, provider: Any, messages, tools, model) -> Any:
-        """自带有限次退避重试：providers.py 不重试，只把 429/5xx 标成 retryable。"""
+        """自带有限次退避重试：providers.py 不重试，只把 429/5xx 标成 retryable。
+
+        429 大多来自并发（多个子 Agent 同时打同一个账号），退避要比主链路更长，
+        并把最后一次的原始错误记下来——否则前端只看到「模型调用失败」无法排查。
+        """
         attempts = max(1, self.settings.subagent_retry_times + 1)
+        self._last_error = None
         for attempt in range(attempts):
             try:
                 return await provider.chat(messages, tools, model)
             except ProviderError as exc:
+                self._last_error = f"{exc.code}: {exc.message}"
                 if not exc.retryable or attempt >= attempts - 1:
                     return None
-                await asyncio.sleep(0.5 * (2**attempt))
+                await asyncio.sleep(1.2 * (2**attempt))
         return None
+
+    async def _archive(self, task: ResearchTask, result: ResearchResult, trip_id: str | None) -> None:
+        """子 Agent 结论自动落 trip 级知识库（progressive-plan 03 §2.2 / §10）。"""
+        if not trip_id or not result.findings:
+            return
+        knowledge = getattr(self.registry, "knowledge", None)
+        if knowledge is None:
+            return
+        try:
+            trip = await self.registry.db.get_trip(trip_id)
+            if trip is None:
+                return
+            findings = Findings(
+                task_id=task.task_id,
+                role=task.role,
+                status=result.status,
+                summary=result.summary,
+                findings=result.findings,
+                gaps=result.gaps,
+                tool_calls_used=result.tool_calls_used,
+            )
+            await knowledge.add_findings(trip, findings, task)
+        except Exception:  # noqa: BLE001 - 落库失败不该回滚调研结果
+            pass
 
     # ------------------------------------------------------------------
     async def _validate(

@@ -14,7 +14,9 @@ validate tool names.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
+import logging
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -29,6 +31,15 @@ from app.schemas.tools import (
     ToolOutcome,
     ToolSpec,
     ToolTier,
+)
+from app.schemas.tools import PoiResult
+from app.services.guide_fetcher import GuideFetcher
+from app.services.knowledge_base import KnowledgeBase
+from app.services.place_cache import (
+    PlaceCacheService,
+    category_matches,
+    normalize_city,
+    normalize_text,
 )
 from app.services.source_registry import SourceRegistry, content_ref
 from app.tools.amap import AmapClient, AmapError
@@ -48,6 +59,7 @@ from app.tools.mock_data import mock_plan_route, mock_search_poi, mock_weather, 
 from app.tools.social import SocialDigestError, social_digest
 from app.tools.tavily import TavilyClient, TavilyError
 
+logger = logging.getLogger("trace.tools")
 READ_ONLY = {
     ToolName.SEARCH_POI,
     ToolName.PLAN_ROUTE,
@@ -66,8 +78,15 @@ READ_ONLY = {
     ToolName.OPENING_HOURS_LOOKUP,
     ToolName.SOCIAL_DIGEST,
     ToolName.DISPATCH_RESEARCH,
+    ToolName.RECALL_RESEARCH,
+    ToolName.FETCH_GUIDE,
 }
-WRITE = {ToolName.DRAFT_ITINERARY, ToolName.UPDATE_ITINERARY}
+WRITE = {
+    ToolName.PROPOSE_SPOTS,
+    ToolName.DRAFT_ITINERARY,
+    ToolName.UPDATE_ITINERARY,
+    ToolName.NOTE_PREFERENCE,
+}
 
 TRIP_SCHEMA_HINT = {
     "type": "object",
@@ -422,6 +441,7 @@ TOOL_SPECS: list[ToolSpec] = [
         description=(
             "搜索景点/餐厅/酒店/交通枢纽，返回真实高德 POI 与经纬度。"
             "写行程时 poi.lng/lat/amap_poi_id/source_ref 必须来自本工具返回，禁止编造。"
+            "同一地点会优先复用地点库；只有用户明确要求最新信息时才传 refresh=true。"
         ),
         read_only=True,
         tier=ToolTier.ALWAYS,
@@ -431,6 +451,10 @@ TOOL_SPECS: list[ToolSpec] = [
                 "keyword": {"type": "string", "description": "搜索关键词，如「喀纳斯湖」"},
                 "city": {"type": "string", "description": "城市，如「布尔津」"},
                 "category": {"type": "string", "enum": ["景点", "美食", "酒店", "交通"]},
+                "refresh": {
+                    "type": "boolean",
+                    "description": "用户明确要求最新/现在时传 true；默认 false 优先复用地点库与缓存",
+                },
             },
             "required": ["keyword"],
         },
@@ -440,6 +464,7 @@ TOOL_SPECS: list[ToolSpec] = [
         description=(
             "计算两地之间的路程时长、距离与过路费。transit_from_prev 与自驾 drive_minutes "
             "只能使用本工具返回的数值，禁止估算。"
+            "起点/终点只给名字时会先查地点库补坐标；同一路段会按规范坐标复用缓存。"
         ),
         read_only=True,
         tier=ToolTier.ALWAYS,
@@ -453,6 +478,10 @@ TOOL_SPECS: list[ToolSpec] = [
                 "from_lat": {"type": "number"},
                 "to_lng": {"type": "number"},
                 "to_lat": {"type": "number"},
+                "refresh": {
+                    "type": "boolean",
+                    "description": "用户明确要求最新/现在时传 true；默认 false 优先复用地点库与缓存",
+                },
             },
             "required": ["from", "to", "mode"],
         },
@@ -665,8 +694,10 @@ TOOL_SPECS: list[ToolSpec] = [
     ToolSpec(
         name="social_digest",
         description=(
-            "抓公开文本平台的攻略并先摘要（知乎/B站专栏等），返回玩法、避坑与出处。"
-            "只是线索，不能当票价/渠道/营业时间的事实。登录墙平台未开启时返回 login_required。"
+            "检索公开文本平台的攻略并先摘要（知乎/B站专栏/马蜂窝等），返回玩法、避坑与出处。"
+            "只是线索，不能当票价/渠道/营业时间的事实。"
+            "小红书/抖音/微博/快手不支持关键词检索（返回 link_only）：请让用户发笔记分享链接，"
+            "交给 fetch_guide 读取。"
         ),
         read_only=True,
         tier=ToolTier.JEV,
@@ -700,6 +731,202 @@ TOOL_SPECS: list[ToolSpec] = [
         parameters=FINDINGS_SCHEMA,
     ),
     ToolSpec(
+        name="recall_research",
+        description=(
+            "检索本趟知识库（trip 级持久化的攻略/调研素材）。填充某一天前必须先用它："
+            "返回命中的 chunk（source_ref / quote / tags / status）。"
+            "返回空才去派窄范围子 Agent 补查。引用只能来自这里或本趟工具返回的 ref。"
+        ),
+        read_only=True,
+        tier=ToolTier.ALWAYS,
+        parameters={
+            "type": "object",
+            "properties": {
+                "day_index": {"type": "integer", "description": "按天过滤（可选）"},
+                "places": {"type": "array", "items": {"type": "string"}},
+                "topics": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "玩法", "避坑", "交通", "住宿区域", "餐饮",
+                            "门票线索", "天候", "拍照机位", "动线",
+                        ],
+                    },
+                },
+                "limit": {"type": "integer", "minimum": 1, "maximum": 20},
+            },
+        },
+    ),
+    ToolSpec(
+        name="fetch_guide",
+        description=(
+            "抓取用户贴的攻略链接正文与首屏评论，分块入本趟知识库（clue 级）。"
+            "正常流程由服务端在收到 URL 时自动调用；用户中途贴链接时你可以直接调用。"
+            "小红书需要带 xsec_token 的分享链接；单批读取量有配置上限（默认 30），"
+            "超出会返回 skipped，让用户再发一次。抓不到会返回失败清单与建议"
+            "（重新分享 / 粘贴正文），不要编造正文。"
+        ),
+        read_only=True,
+        tier=ToolTier.ALWAYS,
+        expensive=True,
+        parameters={
+            "type": "object",
+            "properties": {
+                "urls": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "minItems": 1,
+                    "maxItems": 50,
+                }
+            },
+            "required": ["urls"],
+        },
+    ),
+    ToolSpec(
+        name="note_preference",
+        description=(
+            "记录「本趟」的用户偏好/约束/顾虑（饮食、体力、兴趣、忌讳、别再推荐某类）。"
+            "写进 trip.decision_log，不进长期档案；已在 constraints/decision_log 里的不要重复记。"
+        ),
+        read_only=False,
+        write=True,
+        tier=ToolTier.WRITE,
+        parameters={
+            "type": "object",
+            "properties": {
+                "text": {"type": "string", "description": "一句话，如「用户不吃羊肉（本趟）」"},
+                "day_index": {"type": "integer", "description": "只和某一天有关时才填"},
+            },
+            "required": ["text"],
+        },
+    ),
+    ToolSpec(
+        name="preview_routes",
+        description=(
+            "在对话里生成「路线预览卡」：1–4 个方案 tab，每个带真实里程、驾车时长、"
+            "途经点和路径几何。服务端会对每个方案的相邻点调用 plan_route 取真实数据并画线，"
+            "你只负责给方案名、点的顺序和取舍说明。"
+            "用途：推荐 2–3 条路线；解释用户选点太多/太远/时间不够；锁定景点前给整体可视化。"
+            "stops 用 {name} 即可（服务端从候选池/trip 解析坐标）；候选外地点先 search_poi "
+            "并把 lng/lat/source_ref 带上。预览图是说明图，不替代 spots_lock/outline 卡。"
+        ),
+        read_only=True,
+        tier=ToolTier.ALWAYS,
+        expensive=True,
+        parameters={
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "description": "卡片标题，如「三条路线实际走法」"},
+                "intro": {"type": "string", "description": "一两句话说明看图要看什么"},
+                "note": {"type": "string", "description": "图下注释（可选）"},
+                "options": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 4,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "option_id": {"type": "string"},
+                            "label": {"type": "string", "description": "tab 名称，如「A · 全景环线」"},
+                            "subtitle": {"type": "string"},
+                            "recommended": {"type": "boolean"},
+                            "mode": {"type": "string", "enum": ["drive", "walk", "transit"]},
+                            "warnings": {"type": "array", "items": {"type": "string"}},
+                            "stops": {
+                                "type": "array",
+                                "minItems": 2,
+                                "maxItems": 20,
+                                "description": "按顺序排列的途经点；相邻点之间会算一段真实路线",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "stop_id": {"type": "string"},
+                                        "name": {"type": "string"},
+                                        "lng": {"type": "number"},
+                                        "lat": {"type": "number"},
+                                        "source_ref": {"type": "string"},
+                                    },
+                                    "required": ["name"],
+                                },
+                            },
+                        },
+                        "required": ["label", "stops"],
+                    },
+                },
+            },
+            "required": ["options"],
+        },
+    ),
+    ToolSpec(
+        name="propose_spots",
+        description=(
+            "S1.5 景点确认：提交/更新本趟的结构化候选景点清单。"
+            "不要人为限制数量：所有符合条件、值得去的都要列（服务端安全上限 80）；"
+            "每个候选必须有名称、区域、一句推荐理由与来源（source_refs）；"
+            "**候选只需给名称+区域，服务端会用地点库自动补坐标/amap_poi_id；**"
+            "不要为了补坐标把同一地点反复 search_poi；只有地点库没有时才查；"
+            "坐标/amap_poi_id 必须来自 search_poi。提交后服务端会自动发多选卡，"
+            "你只需在正文说明候选范围与选择建议，然后停止；不要再自己发 ask_user。"
+            "用户补充候选外景点时：先 search_poi 核实，再用本工具提交「完整清单」"
+            "（保留已存在候选的 candidate_id，新候选 origin=\"user\"）。"
+            "禁止编造坐标、来源与推荐理由。"
+        ),
+        read_only=False,
+        write=True,
+        tier=ToolTier.WRITE,
+        parameters={
+            "type": "object",
+            "properties": {
+                "candidates": {
+                    "type": "array",
+                    "description": "完整候选清单（不是增量）；只给用户真正可能想去的景点",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "candidate_id": {
+                                "type": "string",
+                                "description": "已存在候选沿用原 ID；新候选可省略，由服务端生成",
+                            },
+                            "name": {"type": "string"},
+                            "region": {
+                                "type": "string",
+                                "description": "区域/片区，如「北疆 · 布尔津」",
+                            },
+                            "city": {"type": "string"},
+                            "amap_poi_id": {"type": "string"},
+                            "lng": {"type": "number"},
+                            "lat": {"type": "number"},
+                            "why": {
+                                "type": "string",
+                                "description": "一句推荐理由，来自调研/检索，不要编",
+                            },
+                            "suggested_hours": {
+                                "type": "number",
+                                "description": "建议停留小时数（粗估）",
+                            },
+                            "tags": {"type": "array", "items": {"type": "string"}},
+                            "source_refs": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                                "description": "本趟调研/工具返回过的 ref；至少一条",
+                            },
+                            "origin": {
+                                "type": "string",
+                                "enum": ["research", "user"],
+                                "description": "用户补充的候选填 user",
+                            },
+                            "needs_verification": {"type": "boolean"},
+                        },
+                        "required": ["name", "why", "source_refs"],
+                    },
+                },
+                "summary": {"type": "string", "description": "一句话说明这批候选的范围"},
+            },
+            "required": ["candidates"],
+        },
+    ),
+    ToolSpec(
         name="draft_itinerary",
         description=(
             "写初版行程，全量一次。仅在 trip.days 为空时使用。"
@@ -724,6 +951,8 @@ TOOL_SPECS: list[ToolSpec] = [
         description=(
             "改行程，增量补丁。禁止并发调用；一次可以带多个 op。"
             "未被指令涉及的 stop 顺序不得改变，只能改时间。"
+            "把某天写成 proposed 时用 confirm_memo 预写取舍说明；"
+            "骨架修正/大改用 decision_note 记一条 replan。"
         ),
         read_only=False,
         write=True,
@@ -733,6 +962,12 @@ TOOL_SPECS: list[ToolSpec] = [
             "properties": {
                 "ops": OPS_SCHEMA,
                 "summary": {"type": "string", "description": "如「Day3 作息 09:00→13:00，后移 4 个活动」"},
+                "confirm_memo": {
+                    "type": "string",
+                    "description": "提交 proposed 时预写的取舍说明，confirm 时落进 decision_log",
+                },
+                "day_index": {"type": "integer", "description": "confirm_memo / decision_note 的落点天"},
+                "decision_note": {"type": "string", "description": "骨架修正或大改的一句话摘要"},
             },
             "required": ["ops"],
         },
@@ -745,7 +980,11 @@ SPEC_BY_NAME = {spec.name: spec for spec in TOOL_SPECS}
 MAIN_DENIED = set(SUBAGENT_ONLY)
 
 #: 零外呼工具：任何数据源模式下都可执行。
-LOCAL_TOOLS = {ToolName.SUN_TIMES.value, ToolName.HOLIDAY_CALENDAR.value}
+LOCAL_TOOLS = {
+    ToolName.SUN_TIMES.value,
+    ToolName.HOLIDAY_CALENDAR.value,
+    ToolName.RECALL_RESEARCH.value,
+}
 
 #: 复合工具：统一用「检索 → 抽取 → 交叉核对」的实现。
 COMPOSITE_TOOLS = {
@@ -764,7 +1003,8 @@ CACHE_TTLS = {
     "web_search": "cache_ttl_web",
     "get_weather": "cache_ttl_weather",
     "search_around": "cache_ttl_poi",
-    "place_detail": "cache_ttl_poi",
+    # 详情含电话/营业时间，属于会变的事实：1 天，而不是和坐标一样 7 天
+    "place_detail": "cache_ttl_fact",
     "fetch_page": "cache_ttl_web",
     "climate_reference": "cache_ttl_fact",
     "ticket_channel_lookup": "cache_ttl_fact",
@@ -785,6 +1025,18 @@ class ToolRegistry:
         self.deepseek = DeepSeekSearchClient(settings)
         self.retriever = CompositeRetriever(settings)
         self.sources = SourceRegistry(db)
+        # 地点身份缓存：同一地点跨工具/跨行程复用（places / place_aliases）
+        self.places = PlaceCacheService(db, settings)
+        #: 同一 cache key 的并发 single-flight，防止子 Agent 同时打同一个外呼
+        self._cache_locks: dict[str, asyncio.Lock] = {}
+        # trip 级知识库（progressive-plan 03）：攻略/调研素材的持久化检索入口
+        self.knowledge = KnowledgeBase(settings, db, self.sources)
+        self.guide_fetcher = GuideFetcher(settings, db, self.knowledge, self.sources)
+        #: 本回合主 Agent 选择的 provider（子 Agent 跟随它，而不是只看全局默认）
+        self.research_provider: str | None = None
+        #: 子 Agent 用的模型：默认跟主 Agent 本回合选择的模型（否则会出现
+        #: provider=deepseek + model=trace-mock-v1 这种跨 provider 组合）
+        self.research_model: str | None = None
         self._research = None
 
     # ------------------------------------------------------------------
@@ -861,41 +1113,271 @@ class ToolRegistry:
         source = self._source_for(name, data_source)
         if source is None:
             return self._not_configured(name)
-        started = time.perf_counter()
+        refresh = bool(args.get("refresh"))
+        prepared_args = dict(args)
+        if name == ToolName.PLAN_ROUTE and source == "real":
+            prepared_args = await self._prepare_route_args(prepared_args)
         ttl_name = CACHE_TTLS.get(name)
         ttl = getattr(self.settings, ttl_name, 0) if ttl_name else 0
-        cache_params = self._cache_params(name, args, source) if ttl else None
-        cached = await self.db.cache_get(name, cache_params) if cache_params else None
-        if cached:
-            outcome = ToolOutcome.model_validate(cached)
-            outcome.cached = True
+        cache_params = self._cache_params(name, prepared_args, source) if ttl else None
+
+        if cache_params and not refresh:
+            cached = await self.db.cache_get(name, cache_params)
+            if cached:
+                return await self._finish_cached(
+                    name,
+                    prepared_args,
+                    source,
+                    cached,
+                    trip_id=trip_id,
+                    turn_id=turn_id,
+                    agent=agent,
+                )
+
+        if not cache_params:
+            outcome = await self._execute_uncached(
+                name,
+                prepared_args,
+                source,
+                trip_id=trip_id,
+                turn_id=turn_id,
+                agent=agent,
+                event_sink=event_sink,
+            )
+            await self._remember_places(name, prepared_args, outcome, source)
             await self._record(outcome, trip_id, turn_id, agent)
             return outcome
+
+        # 同一 cache key single-flight：子 Agent 并发查同一地点时只打一次外呼，
+        # 后到的等第一个写完缓存后直接复用。
+        async with self._lock_for(name, cache_params):
+            if not refresh:
+                cached = await self.db.cache_get(name, cache_params)
+                if cached:
+                    return await self._finish_cached(
+                        name,
+                        prepared_args,
+                        source,
+                        cached,
+                        trip_id=trip_id,
+                        turn_id=turn_id,
+                        agent=agent,
+                    )
+                place_outcome = await self._place_search_outcome(
+                    name, prepared_args, source
+                )
+                if place_outcome is not None:
+                    await self.db.cache_set(
+                        name,
+                        cache_params,
+                        place_outcome.model_dump(mode="json"),
+                        ttl,
+                    )
+                    await self._record(place_outcome, trip_id, turn_id, agent)
+                    return place_outcome
+            outcome = await self._execute_uncached(
+                name,
+                prepared_args,
+                source,
+                trip_id=trip_id,
+                turn_id=turn_id,
+                agent=agent,
+                event_sink=event_sink,
+            )
+            if outcome.ok:
+                await self.db.cache_set(
+                    name, cache_params, outcome.model_dump(mode="json"), ttl
+                )
+            await self._remember_places(name, prepared_args, outcome, source)
+            await self._record(outcome, trip_id, turn_id, agent)
+            return outcome
+
+    # ------------------------------------------------------------------
+    # place identity / single-flight helpers
+    # ------------------------------------------------------------------
+    def _lock_for(self, name: str, cache_params: dict[str, Any]) -> asyncio.Lock:
+        raw = json.dumps(
+            [name, cache_params], sort_keys=True, ensure_ascii=False, default=str
+        )
+        key = hashlib.sha1(raw.encode("utf-8")).hexdigest()
+        lock = self._cache_locks.get(key)
+        if lock is None:
+            lock = asyncio.Lock()
+            self._cache_locks[key] = lock
+        return lock
+
+    async def _prepare_route_args(self, args: dict[str, Any]) -> dict[str, Any]:
+        """名字版 plan_route 先查地点库补坐标，缓存 key 才能和坐标版对齐。"""
+        prepared = dict(args)
+        for side in ("from", "to"):
+            if (
+                prepared.get(f"{side}_lng") is not None
+                and prepared.get(f"{side}_lat") is not None
+            ):
+                continue
+            name = str(prepared.get(side) or "").strip()
+            if not name:
+                continue
+            place = await self.places.resolve(name)
+            if place is None:
+                continue
+            prepared[f"{side}_lng"] = place.lng
+            prepared[f"{side}_lat"] = place.lat
+        return prepared
+
+    async def _place_search_outcome(
+        self, name: str, args: dict[str, Any], source: str
+    ) -> ToolOutcome | None:
+        """search_poi 先查 places：命中的同一地点不再打高德。"""
+        if name != ToolName.SEARCH_POI or source != "real":
+            return None
+        keyword = str(args.get("keyword") or "").strip()
+        if not keyword:
+            return None
+        place = await self.places.resolve(
+            keyword, args.get("city"), require_amap=True
+        )
+        if place is None:
+            return None
+        if not category_matches(args.get("category"), place.category):
+            return None
+        poi = place.as_poi()
+        if poi is None:
+            return None
+        return ToolOutcome(
+            ok=True,
+            tool=name,
+            data={
+                "source": "places",
+                "results": [poi.model_dump(mode="json")],
+            },
+            summary=f"复用地点库 · {poi.name}",
+            source_refs=[poi.source_ref],
+            cached=True,
+        )
+
+    async def _remember_places(
+        self,
+        name: str,
+        args: dict[str, Any],
+        outcome: ToolOutcome,
+        source: str,
+    ) -> None:
+        """把成功结果回写到 places，下一次同名/别名查询直接命中。"""
+        if source != "real" or not outcome.ok:
+            return
+        try:
+            data = outcome.data if isinstance(outcome.data, dict) else {}
+            if name == ToolName.SEARCH_POI:
+                if data.get("source") == "places":
+                    return
+                results = data.get("results") or []
+                pois = [
+                    PoiResult.model_validate(item)
+                    for item in results
+                    if isinstance(item, dict)
+                ]
+                if pois:
+                    await self.places.upsert_pois(
+                        pois, query=str(args.get("keyword") or "") or None
+                    )
+            elif name == ToolName.PLAN_ROUTE:
+                for side, label in (("from", "from_poi"), ("to", "to_poi")):
+                    lng = data.get(f"{side}_lng")
+                    lat = data.get(f"{side}_lat")
+                    if lng is None or lat is None:
+                        continue
+                    place_name = str(data.get(label) or args.get(side) or "").strip()
+                    if not place_name:
+                        continue
+                    existing = await self.places.resolve(place_name)
+                    if existing is not None and existing.amap_poi_id:
+                        continue
+                    await self.places.upsert_coord(
+                        place_name,
+                        float(lng),
+                        float(lat),
+                        source_ref=data.get("source_ref"),
+                    )
+        except Exception:  # noqa: BLE001 - 地点回写失败不该让工具结果丢掉
+            logger.warning("地点缓存回写失败 tool=%s", name, exc_info=True)
+
+    async def _finish_cached(
+        self,
+        name: str,
+        args: dict[str, Any],
+        source: str,
+        cached: dict[str, Any],
+        *,
+        trip_id: str | None,
+        turn_id: str | None,
+        agent: str,
+    ) -> ToolOutcome:
+        outcome = ToolOutcome.model_validate(cached)
+        outcome.cached = True
+        outcome.duration_ms = 0
+        await self._remember_places(name, args, outcome, source)
+        await self._record(outcome, trip_id, turn_id, agent)
+        return outcome
+
+    async def _execute_uncached(
+        self,
+        name: str,
+        args: dict[str, Any],
+        source: str,
+        *,
+        trip_id: str | None,
+        turn_id: str | None,
+        agent: str,
+        event_sink: Callable[[dict[str, Any]], Awaitable[None]] | None,
+    ) -> ToolOutcome:
+        started = time.perf_counter()
+
+        async def invoke() -> ToolOutcome:
+            return await self._dispatch(
+                name,
+                args,
+                source,
+                trip_id=trip_id,
+                turn_id=turn_id,
+                agent=agent,
+                event_sink=event_sink,
+            )
 
         last_error: ToolError | None = None
         for attempt in range(self.settings.tool_retry_times + 1):
             try:
-                outcome = await self._dispatch(
-                    name,
-                    args,
-                    source,
-                    trip_id=trip_id,
-                    turn_id=turn_id,
-                    agent=agent,
-                    event_sink=event_sink,
-                )
-                if outcome.ok and ttl and cache_params:
-                    await self.db.cache_set(name, cache_params, outcome.model_dump(mode="json"), ttl)
+                if name == ToolName.DISPATCH_RESEARCH:
+                    outcome = await invoke()
+                else:
+                    outcome = await asyncio.wait_for(
+                        invoke(), timeout=self.settings.tool_timeout_seconds
+                    )
                 outcome.duration_ms = int((time.perf_counter() - started) * 1000)
-                await self._record(outcome, trip_id, turn_id, agent)
                 return outcome
+            except asyncio.TimeoutError:
+                if name == ToolName.DISPATCH_RESEARCH:
+                    message = (
+                        f"子 Agent 调研超过 {self.settings.subagent_timeout_seconds:g}s 未收尾，"
+                        "已放弃本次调研；可以缩小任务范围后重试"
+                    )
+                else:
+                    message = (
+                        f"工具 {name} 超过 {self.settings.tool_timeout_seconds:g}s 未返回，"
+                        "已放弃本次查询；卡片会显示「待核实」，可以稍后重试"
+                    )
+                last_error = ToolError(tool=name, code="timeout", message=message)
+                break
             except (AmapError, TavilyError, DeepSeekSearchError) as exc:
                 last_error = exc.as_error(name) if hasattr(exc, "as_error") else ToolError(
                     tool=name, code=getattr(exc, "code", "error"), message=str(exc)
                 )
                 if not getattr(exc, "retryable", False) or attempt >= self.settings.tool_retry_times:
                     break
-                await asyncio.sleep(0.4 * (2**attempt))
+                delay = 0.4 * (2**attempt)
+                if isinstance(exc, AmapError) and exc.code in {"10004", "10021"}:
+                    delay = 0.9 * (2**attempt)
+                await asyncio.sleep(delay)
             except CompositeUnavailable as exc:
                 last_error = ToolError(tool=name, code=exc.code, message=exc.message)
                 break
@@ -905,7 +1387,7 @@ class ToolRegistry:
             except Exception as exc:  # pragma: no cover - defensive
                 last_error = ToolError(tool=name, code="internal_error", message=str(exc))
                 break
-        outcome = ToolOutcome(
+        return ToolOutcome(
             ok=False,
             tool=name,
             error=last_error or ToolError(tool=name, code="unknown", message="工具调用失败"),
@@ -915,7 +1397,6 @@ class ToolRegistry:
             ),
             duration_ms=int((time.perf_counter() - started) * 1000),
         )
-        return outcome
 
     async def _record(
         self, outcome: ToolOutcome, trip_id: str | None, turn_id: str | None, agent: str
@@ -1203,6 +1684,69 @@ class ToolRegistry:
                 args, trip_id=trip_id, turn_id=turn_id, event_sink=event_sink
             )
 
+        if name == ToolName.RECALL_RESEARCH:
+            trip = await self.db.get_trip(trip_id) if trip_id else None
+            if trip is None:
+                return ToolOutcome(
+                    ok=False,
+                    tool=name,
+                    summary="知识库检索需要先有行程",
+                    data={"ok": False, "error": "no_trip"},
+                )
+            day_index = args.get("day_index")
+            limit = int(args.get("limit") or self.settings.knowledge_recall_limit)
+            hits = await self.knowledge.query(
+                trip.trip_id,
+                day_index=int(day_index) if day_index is not None else None,
+                places=[str(p) for p in (args.get("places") or [])],
+                topics=[str(t) for t in (args.get("topics") or [])],
+                limit=min(limit, 20),
+            )
+            rows = [
+                {
+                    "source_ref": chunk.source_ref,
+                    "parent_ref": chunk.parent_ref,
+                    "kind": chunk.kind,
+                    "title": chunk.title,
+                    "quote": chunk.quote,
+                    "text": chunk.text[:600],
+                    "claim": chunk.claim,
+                    "tags": chunk.tags.model_dump(mode="json"),
+                    "status": chunk.status,
+                    "confidence": chunk.confidence,
+                    "url": chunk.url,
+                }
+                for chunk in hits
+            ]
+            return ToolOutcome(
+                ok=True,
+                tool=name,
+                data={"source": "knowledge_base", "count": len(rows), "results": rows},
+                summary=f"知识库命中 {len(rows)} 块素材",
+                source_refs=[row["source_ref"] for row in rows],
+            )
+
+        if name == ToolName.FETCH_GUIDE:
+            trip = await self.db.get_trip(trip_id) if trip_id else None
+            if trip is None:
+                return ToolOutcome(
+                    ok=False,
+                    tool=name,
+                    summary="抓取攻略需要先有行程",
+                    data={"ok": False, "error": "no_trip"},
+                )
+            urls = [str(u) for u in (args.get("urls") or []) if u]
+            if not urls:
+                return self._bad_args(name, "urls 不能为空")
+            report = await self.guide_fetcher.fetch_and_store(trip, urls)
+            return ToolOutcome(
+                ok=True,
+                tool=name,
+                data={"source": "fetch_guide", **report.model_dump(mode="json")},
+                summary=report.summary(),
+                source_refs=[item.parent_ref for item in report.fetched if item.parent_ref],
+            )
+
         if name == ToolName.SUBMIT_FINDINGS:
             return self._bad_args(name, "submit_findings 只能由子 Agent 运行器处理")
 
@@ -1371,14 +1915,19 @@ class ToolRegistry:
     def _configured(self, name: str) -> bool:
         if name == ToolName.WEB_SEARCH:
             return self.tavily.configured or self.deepseek.configured
-        if name in {ToolName.SUN_TIMES.value, ToolName.HOLIDAY_CALENDAR.value}:
+        if name in {
+            ToolName.SUN_TIMES.value,
+            ToolName.HOLIDAY_CALENDAR.value,
+            ToolName.RECALL_RESEARCH.value,
+        }:
             return True
-        if name in {ToolName.FETCH_PAGE.value}:
+        if name in {ToolName.FETCH_PAGE.value, ToolName.FETCH_GUIDE.value}:
             return self.deepseek.configured
         if name in COMPOSITE_TOOLS:
             return self.retriever.configured
         if name == ToolName.DISPATCH_RESEARCH.value:
-            return self.settings.llm_configured and (self.settings.default_provider or "mock") != "mock"
+            provider = self.research_provider or self.settings.default_provider or "mock"
+            return self.settings.llm_configured and provider != "mock"
         return self.amap.configured
 
     def _cache_params(self, name: str, args: dict[str, Any], source: str) -> dict[str, Any]:
@@ -1397,6 +1946,41 @@ class ToolRegistry:
             origin = "local"
         else:
             origin = f"amap:{self.settings.amap_base_url}"
+
+        if name == ToolName.SEARCH_POI:
+            # keyword/city/category 归一化；不把 limit 放进 key（结果固定取 8 条）
+            return {
+                "keyword": normalize_text(args.get("keyword")),
+                "city": normalize_city(args.get("city")),
+                "category": normalize_text(args.get("category")),
+                "_source": origin,
+            }
+        if name == ToolName.PLAN_ROUTE:
+            def coord(side: str) -> list[float] | None:
+                lng = args.get(f"{side}_lng")
+                lat = args.get(f"{side}_lat")
+                if lng is None or lat is None:
+                    return None
+                try:
+                    return [round(float(lng), 5), round(float(lat), 5)]
+                except (TypeError, ValueError):
+                    return None
+
+            from_coord = coord("from")
+            to_coord = coord("to")
+            if from_coord is not None and to_coord is not None:
+                return {
+                    "from": f"{from_coord[0]:.5f},{from_coord[1]:.5f}",
+                    "to": f"{to_coord[0]:.5f},{to_coord[1]:.5f}",
+                    "mode": str(args.get("mode") or "drive").lower(),
+                    "_source": origin,
+                }
+            return {
+                "from": normalize_text(args.get("from")),
+                "to": normalize_text(args.get("to")),
+                "mode": str(args.get("mode") or "drive").lower(),
+                "_source": origin,
+            }
         return {**args, "_source": origin}
 
     def _not_configured(self, name: str) -> ToolOutcome:
@@ -1409,7 +1993,7 @@ class ToolRegistry:
                 "子 Agent 调研未配置：演示模式 / Mock provider 下不派真实调研，"
                 "请在「接入配置」里接入模型后再试"
             )
-        elif name == ToolName.FETCH_PAGE.value:
+        elif name in {ToolName.FETCH_PAGE.value, ToolName.FETCH_GUIDE.value}:
             label = "DEEPSEEK_API_KEY"
             message = "网页抓取未配置：请在「接入配置」里填写 DeepSeek API Key"
         else:
@@ -1438,6 +2022,30 @@ class ToolRegistry:
         if not outcome.ok:
             return {"ok": False, "error": outcome.error.model_dump() if outcome.error else outcome.summary}
         data = outcome.data or {}
+        if name == ToolName.RECALL_RESEARCH:
+            return {
+                "ok": True,
+                "count": data.get("count", 0),
+                "results": [
+                    {
+                        "source_ref": row.get("source_ref"),
+                        "kind": row.get("kind"),
+                        "title": row.get("title"),
+                        "quote": (row.get("quote") or "")[:200] or None,
+                        "text": (row.get("text") or "")[:300],
+                        "claim": row.get("claim"),
+                        "tags": row.get("tags"),
+                        "status": row.get("status"),
+                    }
+                    for row in (data.get("results") or [])[:12]
+                ],
+            }
+        if name == ToolName.FETCH_GUIDE:
+            return {
+                "ok": True,
+                "fetched": data.get("fetched") or [],
+                "failed": data.get("failed") or [],
+            }
         if name == ToolName.SEARCH_POI:
             results = []
             for p in (data.get("results") or [])[:8]:
@@ -1452,7 +2060,12 @@ class ToolRegistry:
                         "source_ref": p.get("source_ref"),
                     }
                 )
-            return {"ok": True, "results": results}
+            return {
+                "ok": True,
+                "cached": outcome.cached,
+                "source": data.get("source"),
+                "results": results,
+            }
         if name == ToolName.SEARCH_AROUND:
             return {
                 "ok": True,
@@ -1471,6 +2084,7 @@ class ToolRegistry:
         if name == ToolName.PLACE_DETAIL:
             return {
                 "ok": True,
+                "cached": outcome.cached,
                 "name": data.get("name"),
                 "address": data.get("address"),
                 "tel": data.get("tel"),
@@ -1506,6 +2120,7 @@ class ToolRegistry:
         if name == ToolName.PLAN_ROUTE:
             return {
                 "ok": True,
+                "cached": outcome.cached,
                 "distance_km": data.get("distance_km"),
                 "minutes": data.get("minutes"),
                 "mode": data.get("mode"),

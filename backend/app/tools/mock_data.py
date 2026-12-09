@@ -298,6 +298,10 @@ def mock_plan_route(
         "distance_km": round(distance, 1),
         "minutes": minutes,
         "road_refs": roads,
+        "from_lng": a[0],
+        "from_lat": a[1],
+        "to_lng": b[0],
+        "to_lat": b[1],
     }
     payload["source_ref"] = _ref("route", payload)
     return RouteResult.model_validate(payload)

@@ -7,20 +7,16 @@
 from __future__ import annotations
 
 import base64
-import html
 import re
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Iterable
-
-import httpx
 
 from app.config import Settings
 from app.schemas.plan import Trip
 from app.schemas.places import ImportItem, ImportResult
 from app.services.places import PlaceService
 
-TAG_RE = re.compile(r"<[^>]+>")
 WS_RE = re.compile(r"[ \t\r\f\v]+")
 #: 中文地点常见后缀（用于在网页正文里挑候选名，宁可少挑不要乱挑）
 PLACE_SUFFIX = (
@@ -30,7 +26,6 @@ PLACE_SUFFIX = (
 QUOTE_RE = re.compile(r"[「『“\"《【]([^」』”\"》】\n]{2,18})[」』”\"》】]")
 LIST_RE = re.compile(r"^\s*(?:[-*•·]|\d+[.、)）])\s*(.{2,28})$", re.MULTILINE)
 SUFFIX_RE = re.compile(rf"[\u4e00-\u9fa5A-Za-z0-9（）()·\-]{{2,12}}(?:{PLACE_SUFFIX})")
-TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.S | re.I)
 MAX_ITEMS = 12
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_IMAGES = 10
@@ -38,11 +33,6 @@ MAX_IMAGES = 10
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
-
-
-def _text_of_html(raw: str) -> str:
-    raw = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", raw or "")
-    return html.unescape(TAG_RE.sub(" ", raw))
 
 
 def _candidate_names(text: str, limit: int = MAX_ITEMS) -> list[str]:
@@ -123,21 +113,11 @@ def _existing_index(trip: Trip | None) -> tuple[list[str], set[str]]:
 
 
 async def _fetch_page(url: str, settings: Settings) -> tuple[str, str | None]:
-    headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-            "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
-        ),
-        "Accept-Language": "zh-CN,zh;q=0.9",
-    }
-    async with httpx.AsyncClient(timeout=15.0, follow_redirects=True, trust_env=settings.http_trust_env) as client:
-        resp = await client.get(url, headers=headers)
-        resp.raise_for_status()
-        raw = resp.text
-    title_match = TITLE_RE.search(raw)
-    title = html.unescape(TITLE_RE.sub(r"\1", title_match.group(0))) if title_match else None
-    title = title.strip() if title else None
-    return _text_of_html(raw), title
+    """链接导入与攻略读取共用同一个无状态页面读取器（含 SSRF / 超时 / 小红书 SSR）。"""
+    from app.services.page_fetcher import PageFetcher
+
+    document = await PageFetcher(settings).fetch(url)
+    return document.body, document.title or None
 
 
 async def import_link(

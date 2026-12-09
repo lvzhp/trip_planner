@@ -45,6 +45,7 @@ from app.schemas.places import (
 )
 from app.services.imports import import_images, import_link
 from app.services.plan_service import PlanService
+from app.services.system_events import system_message
 from app.services.places import PlaceService
 from app.services.route_enricher import derive_legs, enrich_legs, ics_for_trip, legs_payload
 from app.services.threads import ThreadService
@@ -71,6 +72,22 @@ def _db(request: Request) -> Database:
 
 def _plans(request: Request) -> PlanService:
     return request.app.state.plan_service
+
+
+async def _notify_downgrades(request: Request, trip_id: str, result) -> None:
+    """REST 直改落在已确认天上（progressive-plan 02 §7）：
+    无 error → 隐式确认；有 error → 该天降级 proposed + 对话流插系统消息。"""
+    days = list((result.changed or {}).get("downgraded_days") or [])
+    if not days:
+        return
+    labels = "、".join(f"Day {day}" for day in days)
+    await system_message(
+        _db(request),
+        trip_id,
+        f"你在 {labels} 的改动让当天校验出现了问题（时间/路程/门票），"
+        "这一天已退回「待确认」。需要我帮你重排吗？点「继续修改」告诉我怎么改。",
+        kind="rest_edit_downgrade",
+    )
 
 
 def _places(request: Request) -> PlaceService:
@@ -292,10 +309,15 @@ async def add_stop(request: Request, trip_id: str, body: AddStopRequest):
         }
     ]
     result = await _plans(request).update(
-        trip, ops, summary=f"加入「{body.name}」到 Day {body.day_index}", user_request="地图/对话加入地点"
+        trip,
+        ops,
+        summary=f"加入「{body.name}」到 Day {body.day_index}",
+        user_request="地图/对话加入地点",
+        rest_direct=True,
     )
     if not result.ok or result.trip is None:
         raise HTTPException(400, result.outcome.summary)
+    await _notify_downgrades(request, trip_id, result)
     await publish_patch(_db(request), _plans(request), result, ops, "加入地点")
     return to_camel(await _detail(request, result.trip))
 
@@ -318,9 +340,12 @@ async def update_stop_poi(request: Request, trip_id: str, stop_id: str, body: Up
     elif poi.get("lat") is not None and not poi.get("source_ref"):
         poi["source_ref"] = f"poi:user:{uuid.uuid4().hex[:8]}"
     ops = [{"op": "update_stop", "stop_id": stop_id, "patch": {"poi": poi}}]
-    result = await _plans(request).update(trip, ops, summary="确认地点位置", user_request="确认位置")
+    result = await _plans(request).update(
+        trip, ops, summary="确认地点位置", user_request="确认位置", rest_direct=True
+    )
     if not result.ok or result.trip is None:
         raise HTTPException(400, result.outcome.summary)
+    await _notify_downgrades(request, trip_id, result)
     await publish_patch(_db(request), _plans(request), result, ops, "确认位置")
     return to_camel(await _detail(request, result.trip))
 
@@ -334,10 +359,15 @@ async def delete_stop(request: Request, trip_id: str, stop_id: str):
     _, stop = found
     ops = [{"op": "remove_stop", "stop_id": stop_id}]
     result = await _plans(request).update(
-        trip, ops, summary=f"移出「{stop.poi.name}」", user_request="移出行程"
+        trip,
+        ops,
+        summary=f"移出「{stop.poi.name}」",
+        user_request="移出行程",
+        rest_direct=True,
     )
     if not result.ok or result.trip is None:
         raise HTTPException(400, result.outcome.summary)
+    await _notify_downgrades(request, trip_id, result)
     await publish_patch(_db(request), _plans(request), result, ops, "移出行程")
     return to_camel(await _detail(request, result.trip))
 
@@ -350,10 +380,15 @@ async def reorder_stops(request: Request, trip_id: str, body: ReorderStopsReques
         raise HTTPException(400, "stop_ids 必须恰好包含当天全部 stop")
     ops = [{"op": "reorder", "day_index": body.day_index, "stop_ids": body.stop_ids}]
     result = await _plans(request).update(
-        trip, ops, summary=f"Day {body.day_index} 重新排序", user_request="拖拽换序"
+        trip,
+        ops,
+        summary=f"Day {body.day_index} 重新排序",
+        user_request="拖拽换序",
+        rest_direct=True,
     )
     if not result.ok or result.trip is None:
         raise HTTPException(400, result.outcome.summary)
+    await _notify_downgrades(request, trip_id, result)
     patch = await publish_patch(_db(request), _plans(request), result, ops, "拖拽换序")
     detail = await _detail(request, result.trip)
     detail["patch"] = to_camel(patch)
@@ -412,10 +447,15 @@ async def patch_constraints(request: Request, trip_id: str, body: TripConstraint
         raise HTTPException(400, "没有要修改的约束")
     ops = [{"op": "set_constraints", "patch": patch}]
     result = await _plans(request).update(
-        working, ops, summary="更新行程参数", user_request="参数条 chips"
+        working,
+        ops,
+        summary="更新行程参数",
+        user_request="参数条 chips",
+        rest_direct=True,
     )
     if not result.ok or result.trip is None:
         raise HTTPException(400, result.outcome.summary)
+    await _notify_downgrades(request, trip_id, result)
     payload = await publish_patch(_db(request), _plans(request), result, ops, "更新参数")
     detail = await _detail(request, result.trip)
     detail["patch"] = to_camel(payload)

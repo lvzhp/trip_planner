@@ -704,11 +704,239 @@ async def test_fact_enricher_skips_without_keys(settings, db):
     assert result.ok is False and result.ops == []
 
 
+def test_closure_enrichment_rejects_unrelated_segment():
+    """G30 星星峡—哈密段的施工公告不能自动挂到乌鲁木齐→克拉玛依段。"""
+
+    from app.schemas.plan import Activity
+    from app.services.fact_enrichment import FactEnricher
+
+    activity = Activity.model_validate(
+        {
+            "activity_id": "a_d2_drive",
+            "type": "long_transit",
+            "title": "自驾 · 乌鲁木齐 → 克拉玛依（乌奎 + S20 五克高速）",
+            "time_window": {"start": "09:30", "end": "13:07"},
+            "transit_detail": {
+                "mode": "self_drive",
+                "road_refs": ["G30 连霍高速", "乌奎高速", "S20 五克高速"],
+            },
+        }
+    )
+    endpoints = FactEnricher._route_endpoints(activity)
+    assert endpoints == ["乌鲁木齐", "克拉玛依"]
+
+    data = {
+        "status": "verified",
+        "value": {
+            "closures": [
+                {
+                    "target": "G30 连霍高速",
+                    "open_from": "05-29",
+                    "open_to": "09-30",
+                    "note": "因星星峡至哈密段改扩建工程施工，上行线封闭施工",
+                },
+                {
+                    "target": "G30 连霍高速",
+                    "open_from": "12-01",
+                    "open_to": "12-03",
+                    "note": "乌鲁木齐至克拉玛依段因降雪临时管制",
+                },
+            ]
+        },
+    }
+    closure = FactEnricher._closure_from(data, "tool:closure_notice_lookup:test", endpoints)
+    assert closure is not None
+    assert closure["open_from"] == "12-01"
+    assert closure["open_to"] == "12-03"
+    # 拿不到本段起终点时也不自动回填，避免张冠李戴
+    assert FactEnricher._closure_from(data, "ref", []) is None
+
+
+def test_fact_enricher_skips_confirmed_days(settings, db):
+    """confirmed 天是用户点头过的内容：自动补齐不能再改它，更不能把它降回 proposed。"""
+
+    from app.schemas.plan import Trip
+    from app.services.fact_enrichment import FactEnricher
+    from app.tools.registry import ToolRegistry
+
+    trip = Trip.model_validate(
+        {
+            "trip_id": "enrich-confirmed",
+            "title": "已确认天",
+            "version": 0,
+            "plan_flow": "progressive",
+            "days": [
+                {
+                    "day_index": 1,
+                    "date": "2026-12-02",
+                    "status": "confirmed",
+                    "stops": [
+                        {
+                            "stop_id": "s_visit",
+                            "poi": {"name": "测试景区", "source_ref": "poi:seed:s"},
+                            "activities": [
+                                {
+                                    "activity_id": "a_visit",
+                                    "type": "visit",
+                                    "title": "逛景区",
+                                    "time_window": {"start": "10:00", "end": "12:00"},
+                                }
+                            ],
+                        },
+                        {
+                            "stop_id": "s_drive",
+                            "poi": {"name": "乌鲁木齐", "source_ref": "poi:seed:d"},
+                            "activities": [
+                                {
+                                    "activity_id": "a_drive",
+                                    "type": "long_transit",
+                                    "title": "自驾 · 乌鲁木齐 → 克拉玛依",
+                                    "time_window": {"start": "13:00", "end": "17:00"},
+                                    "transit_detail": {
+                                        "mode": "self_drive",
+                                        "road_refs": ["G30 连霍高速"],
+                                    },
+                                }
+                            ],
+                        },
+                    ],
+                }
+            ],
+        }
+    )
+    enricher = FactEnricher(settings, ToolRegistry(settings, db))
+    assert enricher._targets(trip) == []
+
+
+def test_closure_enrichment_skips_already_checked_route(settings, db):
+    """Agent 已写明「本段无在期封闭」时，不再每轮自动查封路。"""
+
+    from app.schemas.plan import Trip
+    from app.services.fact_enrichment import FactEnricher
+    from app.tools.registry import ToolRegistry
+
+    trip = Trip.model_validate(
+        {
+            "trip_id": "closure-checked",
+            "title": "已核查",
+            "version": 0,
+            "plan_flow": "progressive",
+            "days": [
+                {
+                    "day_index": 1,
+                    "date": "2026-12-02",
+                    "status": "proposed",
+                    "stops": [
+                        {
+                            "stop_id": "s_dep",
+                            "poi": {"name": "乌鲁木齐", "source_ref": "poi:seed:dep"},
+                            "activities": [
+                                {
+                                    "activity_id": "a_drive",
+                                    "type": "long_transit",
+                                    "title": "自驾 · 乌鲁木齐 → 克拉玛依",
+                                    "time_window": {"start": "09:30", "end": "13:07"},
+                                    "transit_detail": {
+                                        "mode": "self_drive",
+                                        "road_refs": ["G30 连霍高速"],
+                                        "road_condition": "该段已核查：12/1–12/3 无在期封闭，与本段的星星峡公告无关。",
+                                    },
+                                }
+                            ],
+                        }
+                    ],
+                }
+            ],
+        }
+    )
+    enricher = FactEnricher(settings, ToolRegistry(settings, db))
+    targets = enricher._targets(trip)
+    assert not any(kind == "closure" for kind, _stop, _act in targets)
+
+
+@pytest.mark.asyncio
+async def test_fact_enricher_does_not_write_unrelated_closure(settings, db, monkeypatch):
+    """走完整 plan_ops：公告不匹配本段时，不能生成 update_activity 补丁。"""
+
+    from app.schemas.plan import Trip
+    from app.schemas.tools import ToolOutcome
+    from app.services.fact_enrichment import FactEnricher
+    from app.tools.registry import ToolRegistry
+
+    live = settings.model_copy(
+        update={"deepseek_api_key": "k", "tavily_api_key": "t"}
+    )
+    registry = ToolRegistry(live, db)
+    enricher = FactEnricher(live, registry)
+    assert enricher.available is True
+
+    async def fake_execute(name, args, *a, **kw):
+        return ToolOutcome(
+            ok=True,
+            tool=name,
+            summary="ok",
+            source_refs=["tool:closure_notice_lookup:bad"],
+            data={
+                "status": "verified",
+                "value": {
+                    "closures": [
+                        {
+                            "target": "G30 连霍高速",
+                            "open_from": "05-29",
+                            "open_to": "09-30",
+                            "note": "因星星峡至哈密段改扩建工程施工，上行线封闭施工",
+                        }
+                    ]
+                },
+            },
+        )
+
+    monkeypatch.setattr(registry, "execute", fake_execute)
+    trip = Trip.model_validate(
+        {
+            "trip_id": "closure-enrich",
+            "title": "封路回填测试",
+            "version": 0,
+            "plan_flow": "progressive",
+            "days": [
+                {
+                    "day_index": 1,
+                    "date": "2026-12-02",
+                    "status": "proposed",
+                    "stops": [
+                        {
+                            "stop_id": "s_dep",
+                            "poi": {"name": "乌鲁木齐", "source_ref": "poi:seed:dep"},
+                            "activities": [
+                                {
+                                    "activity_id": "a_drive",
+                                    "type": "long_transit",
+                                    "title": "自驾 · 乌鲁木齐 → 克拉玛依（乌奎 + S20 五克高速）",
+                                    "time_window": {"start": "09:30", "end": "13:07"},
+                                    "transit_detail": {
+                                        "mode": "self_drive",
+                                        "road_refs": ["G30 连霍高速", "S20 五克高速"],
+                                    },
+                                }
+                            ],
+                        }
+                    ],
+                }
+            ],
+        }
+    )
+
+    result = await enricher.plan_ops(trip, trip_id=trip.trip_id, turn_id="t1")
+    assert result.ok is False
+    assert result.ops == []
+    assert any("不匹配" in note for note in result.notes)
+
+
 @pytest.mark.asyncio
 async def test_fact_enricher_fills_verified_facts(settings, db, monkeypatch):
     from app.services.fact_enrichment import FactEnricher
     from app.services.plan_service import PlanService
-    from app.schemas.plan import Trip
+    from app.schemas.plan import DayStatus, Trip
     from app.tools import registry as registry_module
     from app.tools.registry import ToolRegistry
 
@@ -785,6 +1013,8 @@ async def test_fact_enricher_fills_verified_facts(settings, db, monkeypatch):
     enricher = FactEnricher(live, registry)
     assert enricher.available is True
     trip = Trip.model_validate(_trip_payload())
+    # 自动补齐只服务 proposed 天；confirmed 天是用户已点头的内容，不再自动补
+    trip.days[0].status = DayStatus.PROPOSED
     await db.upsert_trip(trip)
     result = await enricher.plan_ops(trip, trip_id=trip.trip_id, turn_id="t1")
     assert result.ok and len(result.ops) == 2
@@ -1161,13 +1391,16 @@ async def test_loop_streams_read_tool_progress(settings, db):
     decision = RoutingDecision(intent=Intent.FIRST_PLAN, allowed={"dispatch_research"})
     results: dict = {}
     seen = []
-    async for payload in loop._stream_reads(
+    async for item in loop._stream_reads(
         [ToolCall(id="c1", name="dispatch_research", arguments={})],
         trip,
         "turn-1",
         decision,
         results,
     ):
-        seen.append(payload["state"])
-    assert seen == ["started", "finished"]
+        if item[0] == "subagent":
+            seen.append(item[1]["state"])
+        else:
+            seen.append(f"result:{item[1].id}")
+    assert seen == ["started", "finished", "result:c1"]
     assert results["c1"].ok is True

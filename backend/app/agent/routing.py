@@ -20,7 +20,7 @@ from enum import StrEnum
 from typing import Any
 
 from app.config import Settings
-from app.schemas.plan import ActivityType, LongTransitMode, Trip
+from app.schemas.plan import ActivityType, LongTransitMode, PlanFlow, Trip, TripStatus
 from app.schemas.tools import ToolTier
 from app.llm.jev import JevAnswer, JevClient, JevError, JevQuestion, JevQuestionType
 
@@ -242,6 +242,16 @@ class ToolRouter:
         allowed = set(self.always_on)
         allowed |= set(forced)
         allowed |= {name for name in released if name in MAIN_JEV_TOOLS}
+        # 渐进式流程的调研是持续动作：S1 首次调研之后，S4 逐天填充和补查仍会
+        # 再次调用 dispatch_research。has_research 只能用于「首次规划必须先调研」
+        # 的写入门禁，不能把后续补查也从 allowed 剔除；否则模型只能看着
+        # tool_not_allowed 空转（实测 2026-11-02：一次成功调研后，后续 2 个
+        # 补查任务全部被拒）。
+        if (
+            trip.plan_flow == PlanFlow.PROGRESSIVE
+            and trip.status != TripStatus.COMPLETE
+        ):
+            allowed.add("dispatch_research")
         # 防御：子 Agent 专属工具永远不进主 Agent 的工具列表
         allowed -= {"submit_findings", "fetch_page", "social_digest"}
 

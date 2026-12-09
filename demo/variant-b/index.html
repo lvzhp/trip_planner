@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trace Planner · 方案 B · 行程书主线</title>
+<link rel="stylesheet" href="../shared/tokens.css">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body data-view="itinerary">
+<div class="app">
+
+  <!-- ======================= 顶栏 ======================= -->
+  <header class="appbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i class="ic-slot" data-icon="logo" data-size="18"></i></span>
+      <div class="title-block">
+        <h1>大理 5 天带爸妈慢游</h1>
+        <p class="sub only-desktop">成都出发 · 10/24–28 · 3 人 · 慢节奏</p>
+      </div>
+    </div>
+    <div class="app-actions">
+      <button class="progress-pill" data-act="progress" aria-haspopup="dialog" aria-label="查看确认进度">
+        <span class="meter" id="meterSlots" aria-hidden="true"></span>
+        <span class="progress-text"><span class="only-desktop">已确认 </span><b id="progressText">1/5</b></span>
+      </button>
+      <button class="icon-btn only-desktop" data-act="share" aria-label="分享行程" title="分享行程"><i class="ic-slot" data-icon="share" data-size="18"></i></button>
+      <button class="icon-btn" data-act="more" aria-label="更多操作" aria-haspopup="dialog" title="更多"><i class="ic-slot" data-icon="more" data-size="18"></i></button>
+      <button class="note-toggle app-note" data-act="notes" aria-label="打开设计说明" title="设计说明">
+        <i class="ic-slot" data-icon="info" data-size="16"></i><span class="note-toggle-label">设计说明</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ======================= 桌面三栏 ======================= -->
+  <div class="workbench" id="workbench">
+
+    <aside class="directory" id="directory" aria-label="行程目录">
+      <div class="dir-head">
+        <span class="dir-title">
+          <i class="ic-slot" data-icon="list" data-size="16"></i>
+          <span class="dir-label">行程目录</span>
+          <button class="hotspot" data-act="note-jump" data-note="2" aria-label="查看设计说明第 2 条" title="为什么这样分区？见设计说明 2">2</button>
+        </span>
+        <button class="icon-btn sm" data-act="collapse-dir" id="collapseBtn" aria-label="折叠行程目录" aria-expanded="true" title="折叠目录">
+          <i class="ic-slot" data-icon="back" data-size="16"></i>
+        </button>
+      </div>
+      <div class="dir-scroll">
+        <button class="dir-overview" data-act="modal" data-modal="overview">
+          <span class="overview-top">
+            <span class="dir-label">行程概览</span>
+            <i class="ic-slot dir-label" data-icon="right" data-size="13"></i>
+          </span>
+          <span class="overview-title" id="overviewTitle">大理 5 天 · 15 个地点</span>
+          <span class="overview-meta">10/24–28 · 3 人 · 慢节奏</span>
+          <span class="overview-bars" id="overviewBars" aria-hidden="true"></span>
+        </button>
+        <nav class="day-list" id="dayList" aria-label="切换天数"></nav>
+        <div class="dir-links" id="dirLinks"></div>
+      </div>
+      <button class="dir-foot" data-act="modal" data-modal="version">
+        <span class="dir-foot-state"><i class="dot ok"></i><span class="dir-label">v3 · 自动保存 09:18</span></span>
+        <i class="ic-slot dir-label" data-icon="right" data-size="12"></i>
+      </button>
+    </aside>
+
+    <main class="doc" id="docPane" aria-label="行程书正文">
+      <div class="doc-scroll page-scroll" id="docScroll">
+        <div class="doc-inner" id="docInner"></div>
+      </div>
+      <div class="doc-foot" id="docFoot"></div>
+    </main>
+
+    <aside class="context" id="context" aria-label="当天上下文">
+      <div class="ctx-head">
+        <div class="segmented" role="tablist" aria-label="上下文视图">
+          <button role="tab" data-act="ctx-tab" data-tab="map" aria-selected="true" aria-controls="ctxMapPane">地图</button>
+          <button role="tab" data-act="ctx-tab" data-tab="chat" aria-selected="false" aria-controls="ctxChatPane">对话</button>
+        </div>
+        <span class="ctx-day" id="ctxDayLabel">Day 2</span>
+      </div>
+      <div class="ctx-body">
+        <section class="ctx-pane ctx-map" id="ctxMapPane" role="tabpanel" aria-label="当天地图">
+          <div class="mapbox" id="desktopMap"></div>
+          <div class="map-daychip" id="mapDayChip"></div>
+          <div class="map-hint" id="mapHint">点地图上的编号，或从正文里选一个地点</div>
+          <div class="map-selcard" id="mapSelCard" hidden></div>
+        </section>
+        <section class="ctx-pane ctx-chat" id="ctxChatPane" role="tabpanel" aria-label="与 Trace 的对话" hidden>
+          <div class="thread" id="desktopThread"></div>
+          <div class="thread-foot">
+            <i class="ic-slot" data-icon="info" data-size="13"></i>
+            <span>输入统一在底部指令栏，发送后这里显示线程</span>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <footer class="composer" id="composer">
+      <div class="composer-hints" id="desktopHints" aria-hidden="true"></div>
+      <div class="composer-inner">
+        <div class="ctx-slot" id="desktopCtx"></div>
+        <div class="field composer-field">
+          <button class="icon-btn sm" data-act="mic" aria-label="语音输入" title="语音输入"><i class="ic-slot" data-icon="mic" data-size="17"></i></button>
+          <textarea id="desktopInput" rows="1" placeholder="对这份行程说点什么…" aria-label="对这份行程说点什么"></textarea>
+          <div class="send-wrap">
+            <span class="kbd-hint only-desktop" aria-hidden="true"><kbd>⌘</kbd><kbd>↵</kbd></span>
+            <button class="send-btn" id="desktopSend" data-act="send" data-source="desktop" aria-label="发送" title="发送">
+              <i class="ic-slot" data-icon="send" data-size="17"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ======================= 移动端壳层 ======================= -->
+  <div class="m-main" id="mMain">
+    <section class="m-view m-view-itinerary is-active" data-mview="itinerary" aria-label="行程">
+      <div class="m-daybar" id="mDaybar"></div>
+      <div class="m-scroll page-scroll" id="mScroll">
+        <div class="m-doc" id="mDoc"></div>
+      </div>
+      <div class="m-composer">
+        <button class="m-compose-btn" data-act="chat-open">
+          <i class="ic-slot" data-icon="sparkle" data-size="17"></i>
+          <span class="m-compose-text" id="mComposerText">对这份行程说点什么…</span>
+          <span class="m-compose-send" aria-hidden="true"><i class="ic-slot" data-icon="send" data-size="15"></i></span>
+        </button>
+      </div>
+    </section>
+
+    <section class="m-view m-view-map" data-mview="map" aria-label="地图">
+      <div class="m-mapbox" id="mobileMap"></div>
+      <div class="m-map-chip" id="mMapChip"></div>
+      <div class="m-sheet" id="mSheet">
+        <div class="m-sheet-grip" id="mSheetGrip" role="button" tabindex="0" aria-label="拖动调整地图卡片高度，轻点切换">
+          <i></i>
+        </div>
+        <button class="m-sheet-head" data-act="sheet-head">
+          <span class="sheet-num" id="mSheetNum">2</span>
+          <span class="sheet-titlewrap">
+            <span class="sheet-title" id="mSheetTitle">三塔 + 洱海日落</span>
+            <span class="sheet-meta" id="mSheetMeta">4 站 · 待确认</span>
+          </span>
+          <span class="sheet-chevron" aria-hidden="true"><i class="ic-slot" data-icon="up" data-size="16"></i></span>
+        </button>
+        <div class="day-tabs m-sheet-tabs" id="mSheetTabs"></div>
+        <div class="m-sheet-body" id="mSheetBody"></div>
+      </div>
+    </section>
+
+    <section class="m-view m-view-mine" data-mview="mine" aria-label="我的">
+      <div class="m-scroll page-scroll" id="mMineScroll">
+        <div class="m-mine" id="mMine"></div>
+      </div>
+    </section>
+  </div>
+
+  <nav class="tabbar" id="tabbar" aria-label="主导航">
+    <button data-act="mview" data-view="itinerary" aria-current="page">
+      <i class="ic-slot" data-icon="book" data-size="21"></i><span>行程</span>
+    </button>
+    <button data-act="mview" data-view="map">
+      <i class="ic-slot" data-icon="map" data-size="21"></i><span>地图</span>
+    </button>
+    <button data-act="mview" data-view="mine">
+      <i class="ic-slot" data-icon="user" data-size="21"></i><span>我的</span>
+    </button>
+  </nav>
+
+  <!-- ======================= 移动端全屏对话 ======================= -->
+  <div class="chat-sheet" id="chatSheet" aria-hidden="true" aria-label="对话">
+    <div class="chat-sheet-head">
+      <button class="icon-btn" data-act="chat-close" aria-label="返回行程"><i class="ic-slot" data-icon="back" data-size="20"></i></button>
+      <div class="title-block">
+        <h1>对话</h1>
+        <p class="sub">Trace · 行程助手</p>
+      </div>
+      <button class="icon-btn" data-act="modal" data-modal="version" aria-label="版本历史" title="版本历史"><i class="ic-slot" data-icon="layers" data-size="18"></i></button>
+    </div>
+    <div class="chat-context" id="mChatContext"></div>
+    <div class="thread chat-sheet-thread" id="mChatThread"></div>
+    <div class="chat-hints" id="mobileHints" aria-hidden="true"></div>
+    <div class="chat-composer">
+      <div class="field">
+        <button class="icon-btn sm" data-act="mic" aria-label="语音输入" title="语音输入"><i class="ic-slot" data-icon="mic" data-size="17"></i></button>
+        <textarea id="mobileInput" rows="1" placeholder="对这份行程说点什么…" aria-label="对这份行程说点什么"></textarea>
+        <button class="send-btn" id="mobileSend" data-act="send" data-source="mobile" aria-label="发送" title="发送">
+          <i class="ic-slot" data-icon="send" data-size="17"></i>
+        </button>
+      </div>
+      <div class="chat-foot">
+        <span>Enter 发送 · Shift + Enter 换行</span>
+        <span class="kbd-hint" aria-hidden="true"><kbd>⌘</kbd><kbd>↵</kbd></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================= 浮层 ======================= -->
+  <div class="scrim" id="notesScrim" data-act="close-notes"></div>
+  <aside class="notes" id="notes" aria-hidden="true" aria-label="设计说明">
+    <div class="notes-head">
+      <h2>设计说明 · 行程书主线</h2>
+      <button class="icon-btn sm" data-act="close-notes" aria-label="关闭设计说明"><i class="ic-slot" data-icon="x" data-size="17"></i></button>
+    </div>
+    <div class="notes-body" id="notesBody"></div>
+  </aside>
+
+  <div class="modal-layer" id="modalLayer" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="详情">
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <div class="popover" id="popover" role="dialog" aria-label="菜单"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script src="../shared/icons.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/map.js"></script>
+<script src="../shared/chat.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>

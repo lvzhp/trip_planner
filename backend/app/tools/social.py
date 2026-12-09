@@ -5,14 +5,13 @@
 
 v1 的两个现实约束，实现里都显式表达：
 
-- 小红书/抖音这类要登录或反爬强的平台**默认关闭**，部署者没开启就返回
-  `login_required`/`not_configured`，规划模型不得用自己的知识补写攻略；
+- 小红书/抖音这类登录墙平台**不做关键词检索**：由用户发分享链接，交给
+  `fetch_guide` 读取；传这些平台会返回 `link_only`，规划模型不得用自己的知识补写攻略；
 - 摘要只是线索，永远 `clue`，不能写进票价、渠道、营业时间这些事实字段。
 """
 
 from __future__ import annotations
 
-import asyncio
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -29,8 +28,14 @@ from app.tools.composite import (
 )
 from app.llm.structured import extract_structured
 
-#: 要登录或反爬强的平台：默认关闭（01 §6.1）。
-LOGIN_REQUIRED_PLATFORMS = {"xiaohongshu", "douyin", "weibo", "kuaishou"}
+#: 只支持「用户发分享链接」的平台：不做关键词检索（01 §6.1）。
+#: 小红书/抖音等登录墙平台由 `fetch_guide` 无状态读取用户链接，不在这里搜。
+LINK_ONLY_PLATFORMS = {
+    "xiaohongshu": "小红书",
+    "douyin": "抖音",
+    "weibo": "微博",
+    "kuaishou": "快手",
+}
 
 #: 免登录的公开文本平台先上。
 PLATFORM_DOMAINS = {
@@ -41,10 +46,6 @@ PLATFORM_DOMAINS = {
     "sohu": "sohu.com",
     "163": "163.com",
     "baijiahao": "baijiahao.baidu.com",
-    "xiaohongshu": "xiaohongshu.com",
-    "douyin": "douyin.com",
-    "weibo": "weibo.com",
-    "kuaishou": "kuaishou.com",
 }
 
 PLATFORM_LABELS = {
@@ -102,20 +103,19 @@ async def social_digest(
             "社交线索抓取未开启：登录墙平台默认关闭，请在「接入配置」里显式开启后再试",
         )
     requested = [p.strip().lower() for p in (platforms or settings.social_platforms) if p]
-    login_platforms = [p for p in requested if p in LOGIN_REQUIRED_PLATFORMS]
-    if not settings.social_digest_login_enabled:
-        login_required = login_platforms
-    else:
-        login_required = []
+    link_only = [p for p in requested if p in LINK_ONLY_PLATFORMS]
     public = [p for p in requested if p in PLATFORM_DOMAINS]
-    if settings.social_digest_login_enabled:
-        # 开启后登录墙平台也走公开检索；登录态本身由 Crawl4AI profile 负责（未实现即返回空结果）
-        public += login_platforms
     if not public:
+        if link_only:
+            labels = "、".join(LINK_ONLY_PLATFORMS[p] for p in link_only)
+            raise SocialDigestError(
+                "link_only",
+                f"{labels}不支持按关键词检索：请让用户发笔记分享链接，交给 fetch_guide 读取；"
+                "不要声称自己搜过或爬过这些平台",
+            )
         raise SocialDigestError(
-            "login_required",
-            "这些平台需要登录或反爬较强（" + "、".join(login_required or requested) + "），"
-            "未在接入配置里开启，不抓取",
+            "not_configured",
+            "没有可检索的公开文本平台（支持：" + "、".join(PLATFORM_DOMAINS) + "）",
         )
 
     where = f"{city}" if city else ""
@@ -182,30 +182,11 @@ async def social_digest(
     value = {
         "items": items,
         "platforms": public,
-        "skipped_platforms": login_required,
-        "note": "来自公开文本平台的经验线索，未经官方核实；不能作为票价/渠道/营业时间的事实",
+        "skipped_platforms": link_only,
+        "note": (
+            "来自公开文本平台的经验线索，未经官方核实；不能作为票价/渠道/营业时间的事实。"
+            "小红书/抖音等内容只能读用户发来的分享链接，不做关键词检索"
+        ),
     }
     # 线索永远是 clue：即使来源权威，经验也只是经验（01 §6.1）
     return finalize_result("social_digest", retrieval, value, EvidenceStatus.CLUE)
-
-
-async def prefetch_pages(
-    settings: Settings, urls: list[str], limit: int = 2
-) -> list[dict[str, Any]]:
-    """按需抓正文；失败就跳过，不影响摘要。"""
-    from app.tools.deepseek_search import DeepSeekSearchClient
-
-    client = DeepSeekSearchClient(settings)
-    if not client.configured:
-        return []
-    out: list[dict[str, Any]] = []
-    for url in urls[:limit]:
-        try:
-            out.append(await client.fetch(url))
-        except Exception:  # noqa: BLE001
-            continue
-
-    async def _noop() -> None:  # pragma: no cover - 保留 asyncio 引入
-        await asyncio.sleep(0)
-
-    return out

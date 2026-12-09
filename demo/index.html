@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>Trace Planner · 交互方案对比</title>
+<link rel="stylesheet" href="./shared/tokens.css">
+<link rel="stylesheet" href="./shared/base.css">
+<style>
+  :root { --page-w: 1360px; }
+  body { background: var(--surface); }
+  .ic { display: inline-block; vertical-align: -3px; }
+
+  /* ---------- 页头 ---------- */
+  .page { max-width: var(--page-w); margin: 0 auto; padding: 32px 28px calc(48px + var(--safe-bottom)); }
+  .page-head { display: flex; align-items: flex-start; gap: 20px; padding-bottom: 22px; border-bottom: 1px solid var(--border); }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand .mark {
+    width: 44px; height: 44px; border-radius: 14px; background: var(--primary); color: #fff;
+    display: grid; place-items: center; box-shadow: var(--shadow-md);
+  }
+  .brand h1 { font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+  .brand .eyebrow { font-size: 11px; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; color: var(--text-faint); }
+  .head-meta { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .head-meta .pill { background: var(--bg); }
+  .head-note { margin: 18px 0 0; max-width: 920px; color: var(--text-muted); font-size: 13px; line-height: 1.7; }
+  .head-note b { color: var(--text); font-weight: 650; }
+
+  .diag {
+    display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0 34px;
+  }
+  .diag span {
+    display: inline-flex; align-items: center; gap: 7px;
+    height: 32px; padding: 0 12px; border-radius: var(--r-full);
+    background: var(--bg); border: 1px solid var(--border);
+    font-size: 12px; color: var(--text-muted);
+  }
+  .diag span b { color: var(--text); font-weight: 650; }
+  .diag .bad { color: var(--error); border-color: color-mix(in srgb, var(--error) 25%, var(--border)); background: var(--error-100); }
+  .diag .bad b { color: var(--error); }
+
+  /* ---------- 主体 ---------- */
+  .workspace { display: grid; grid-template-columns: 408px minmax(0, 1fr); gap: 34px; align-items: start; }
+  .options { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 24px; }
+  .options-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 2px; }
+  .options-head h2 { font-size: 14px; font-weight: 650; }
+  .options-head span { font-size: 11px; color: var(--text-faint); }
+
+  .opt {
+    position: relative; width: 100%; text-align: start;
+    display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 14px;
+    padding: 14px; border-radius: 16px;
+    background: var(--bg); border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+  }
+  .opt:active { transform: scale(.995); }
+  @media (hover: hover) { .opt:hover { border-color: var(--border-strong); box-shadow: var(--shadow-md); } }
+  .opt[aria-pressed="true"] { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary), var(--shadow-md); }
+  .opt[aria-pressed="true"]::after {
+    content: ''; position: absolute; inset-block: 14px; inset-inline-start: -1px; width: 3px;
+    background: var(--primary); border-radius: 3px;
+  }
+  .opt .thumb { width: 108px; height: 76px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: var(--surface); }
+  .opt .thumb svg { width: 100%; height: 100%; }
+  .opt .txt { min-width: 0; }
+  .opt .kicker { display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; letter-spacing: .06em; color: var(--text-faint); }
+  .opt h3 { margin: 3px 0 2px; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+  .opt .desc { font-size: 12px; color: var(--text-muted); line-height: 1.55; }
+  .opt .tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 7px; }
+  .opt .tags i { font-style: normal; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 5px; background: var(--surface-2); color: var(--text-muted); }
+  .rec {
+    display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 6px;
+    border-radius: 5px; background: var(--primary); color: #fff;
+    font-size: 9px; font-weight: 700; letter-spacing: .03em;
+  }
+  .opt .arrow { position: absolute; inset-inline-end: 12px; inset-block-start: 12px; color: var(--text-faint); opacity: 0; transition: opacity var(--dur-fast); }
+  .opt[aria-pressed="true"] .arrow { opacity: 1; color: var(--primary); }
+
+  /* ---------- 预览台 ---------- */
+  .stage { min-width: 0; }
+  .stage-head {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 0 2px 12px;
+  }
+  .stage-head .name { font-size: 13px; font-weight: 650; }
+  .stage-head .name span { color: var(--text-faint); font-weight: 500; }
+  .stage-tools { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; }
+  .stage-body {
+    position: relative; border-radius: 20px; overflow: hidden;
+    background:
+      radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--text) 7%, transparent) 1px, transparent 0) 0 0 / 16px 16px,
+      linear-gradient(180deg, var(--surface-2), var(--surface));
+    border: 1px solid var(--border);
+    min-height: 460px;
+    display: flex; align-items: center; justify-content: center;
+    padding: 26px;
+  }
+  .stage-tip { position: absolute; inset-block-end: 10px; inset-inline-start: 0; right: 0; text-align: center; font-size: 10px; color: var(--text-faint); pointer-events: none; }
+
+  .sandbox-banner {
+    display: flex; gap: 10px; align-items: flex-start;
+    margin: 0 0 10px; padding: 10px 12px;
+    border-radius: 10px; font-size: 12px; line-height: 1.55;
+    color: var(--text-muted);
+    background: var(--warning-100);
+    border: 1px solid color-mix(in srgb, var(--warning) 32%, var(--border));
+  }
+  .sandbox-banner[hidden] { display: none; }
+  .sandbox-banner b { color: var(--text); font-weight: 650; }
+  .sandbox-banner a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+  .device .shot { width: 390px; height: 844px; object-fit: cover; display: block; }
+  .browser .shot-desktop { width: 1440px; height: 900px; object-fit: cover; display: block; }
+
+  .device-wrap { position: relative; }
+  .device {
+    position: relative;
+    padding: 10px;
+    border-radius: 52px;
+    background: #10161a;
+    box-shadow: 0 30px 60px -20px rgba(15, 23, 32, .4), 0 0 0 1px rgba(255,255,255,.06) inset;
+    transform-origin: top left;
+  }
+  .device .screen { width: 390px; height: 844px; border-radius: 40px; overflow: hidden; transform-origin: top left; background: var(--bg); }
+  .device iframe { width: 390px; height: 844px; border: 0; display: block; background: var(--bg); }
+
+  .browser {
+    width: 1440px; border-radius: 12px; overflow: hidden;
+    border: 1px solid var(--border); background: var(--bg);
+    box-shadow: 0 30px 60px -24px rgba(15, 23, 32, .35);
+    transform-origin: top left;
+  }
+  .browser-bar {
+    height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 12px;
+    background: var(--surface-2); border-bottom: 1px solid var(--border);
+  }
+  .browser-bar i { width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); }
+  .browser-bar .url {
+    flex: 1; height: 20px; margin-inline-start: 10px; border-radius: 5px;
+    background: var(--bg); border: 1px solid var(--border);
+    font-size: 10px; color: var(--text-faint); display: flex; align-items: center; padding: 0 8px;
+  }
+  .browser iframe { width: 1440px; height: 900px; border: 0; display: block; background: var(--bg); }
+
+  .hint {
+    display: flex; gap: 10px; align-items: flex-start;
+    margin: 14px 0 0; padding: 12px 14px;
+    border-radius: 12px; background: var(--bg); border: 1px solid var(--border);
+    font-size: 12px; color: var(--text-muted); line-height: 1.6;
+  }
+  .hint .ic { color: var(--primary); flex: 0 0 auto; margin-top: 1px; }
+
+  /* ---------- 下方对比 ---------- */
+  .section-title { margin: 56px 0 14px; display: flex; align-items: baseline; gap: 10px; }
+  .section-title h2 { font-size: 18px; font-weight: 700; }
+  .section-title span { font-size: 12px; color: var(--text-faint); }
+
+  .compare { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--bg); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+  .compare th, .compare td { padding: 13px 16px; text-align: start; vertical-align: top; border-bottom: 1px solid var(--border); font-size: 12.5px; line-height: 1.6; }
+  .compare thead th { background: var(--surface); font-size: 11px; letter-spacing: .04em; color: var(--text-muted); font-weight: 650; }
+  .compare tbody th { width: 128px; font-weight: 650; color: var(--text); background: color-mix(in srgb, var(--surface) 60%, var(--bg)); white-space: nowrap; }
+  .compare tr:last-child th, .compare tr:last-child td { border-bottom: 0; }
+  .compare td.b { background: color-mix(in srgb, var(--primary) 4%, var(--bg)); }
+  .compare td.d { background: color-mix(in srgb, var(--primary) 7%, var(--bg)); }
+  .compare thead th.d { color: var(--primary); }
+  .compare .win { color: var(--primary); font-weight: 650; }
+
+  .recommend {
+    display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 24px;
+    margin-top: 24px; padding: 24px; border-radius: 18px;
+    background: color-mix(in srgb, var(--primary) 6%, var(--bg));
+    border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--border));
+  }
+  .recommend h3 { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .recommend p { margin: 8px 0 0; font-size: 13px; line-height: 1.75; color: var(--text-muted); }
+  .recommend ul { margin: 10px 0 0; display: flex; flex-direction: column; gap: 7px; }
+  .recommend li { position: relative; padding-inline-start: 16px; font-size: 12.5px; color: var(--text-muted); line-height: 1.6; }
+  .recommend li::before { content: ''; position: absolute; inset-inline-start: 0; inset-block-start: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
+  .recommend .cost { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border-strong); font-size: 12px; color: var(--text-faint); }
+  .choose { display: flex; flex-direction: column; gap: 8px; }
+  .choose .row {
+    display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px;
+    border-radius: 10px; background: var(--bg); border: 1px solid var(--border);
+    font-size: 12px; color: var(--text-muted); line-height: 1.55;
+  }
+  .choose .row b { color: var(--text); font-weight: 650; white-space: nowrap; }
+  .choose .row .ic { color: var(--primary); flex: 0 0 auto; margin-top: 1px; }
+
+  .foot { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; font-size: 11.5px; color: var(--text-faint); }
+  .foot a { color: var(--text-muted); text-decoration: underline; text-underline-offset: 3px; }
+
+  @media (max-width: 1080px) {
+    .workspace { grid-template-columns: 1fr; gap: 22px; }
+    .options { position: static; order: 1; }
+    .stage { order: 2; }
+    .options-head { margin-top: 4px; }
+    .recommend { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 767px) {
+    .page { padding: 20px 16px calc(36px + var(--safe-bottom)); }
+    .page-head { flex-direction: column; gap: 12px; }
+    .head-meta { justify-content: flex-start; margin-inline-start: 0; }
+    .brand h1 { font-size: 19px; }
+    .diag { margin-bottom: 22px; }
+    .stage-body { padding: 14px; border-radius: 16px; min-height: 420px; }
+    .opt { grid-template-columns: 84px minmax(0, 1fr); }
+    .opt .thumb { width: 84px; height: 64px; }
+    .compare { display: block; overflow-x: auto; white-space: nowrap; }
+    .compare th, .compare td { white-space: normal; min-width: 170px; }
+    .compare tbody th { min-width: 96px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <div class="brand">
+      <span class="mark" id="brandIcon"></span>
+      <div>
+        <div class="eyebrow">Trace Planner · Interaction Redesign</div>
+        <h1>三种视图，默认行程书</h1>
+      </div>
+    </div>
+    <div class="head-meta">
+      <span class="pill">2026-11-14</span>
+      <span class="pill">React 原型 · 静态可点</span>
+      <a class="pill" href="../docs/interaction/audit.md" style="text-decoration:none">交互体检报告 ↗</a>
+    </div>
+  </header>
+
+  <p class="head-note">
+    现状的问题不是缺功能，是<b>对话、行程、地图三块都在抢主角</b>：5 套布局控制、桌面约 11 个顶栏入口、地图上 7 层浮层、触屏上「改这里」直接消失。
+    决策已定：<b>保留三种视图（对话 / 行程书 / 地图），默认行程书 B</b>，只留一个顶层切换。D（无模式）保留为备选记录。点左侧卡片切换，手机框里可以直接操作。
+  </p>
+
+  <div class="diag">
+    <span><b>现状</b> 对话 + 地图 + 卡片 三块并列</span>
+    <span class="bad"><b>5</b> 套布局控制</span>
+    <span class="bad"><b>11</b> 个顶栏入口</span>
+    <span class="bad"><b>7</b> 层地图浮层</span>
+    <span class="bad">触屏「改这里」不可见</span>
+  </div>
+
+  <main class="workspace">
+    <section class="options" aria-label="方案列表">
+      <div class="options-head">
+        <h2>已选：三模式（默认行程书）</h2>
+        <span>点击切换右侧预览</span>
+      </div>
+
+      <button class="opt" type="button" data-v="d" aria-pressed="false">
+        <span class="thumb" aria-hidden="true">
+          <svg viewBox="0 0 108 76" fill="none">
+            <rect width="108" height="76" fill="var(--surface)"/>
+            <rect x="7" y="8" width="56" height="60" rx="5" fill="var(--bg)" stroke="var(--border)"/>
+            <rect x="12" y="15" width="22" height="4" rx="2" fill="var(--border-strong)"/>
+            <rect x="12" y="24" width="44" height="9" rx="3" fill="var(--surface-2)"/>
+            <rect x="12" y="37" width="44" height="9" rx="3" fill="var(--surface-2)"/>
+            <rect x="12" y="50" width="34" height="8" rx="3" fill="var(--primary-100)"/>
+            <rect x="68" y="8" width="33" height="60" rx="5" fill="var(--primary-100)" stroke="var(--primary)"/>
+            <path d="M76 20c4 8 2 16 4 24s4 10 4 16" stroke="var(--primary)" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>
+            <rect x="7" y="66" width="94" height="8" rx="4" fill="var(--bg)" stroke="var(--border)"/>
+          </svg>
+        </span>
+        <span class="txt">
+          <span class="kicker">D · 无模式</span>
+          <h3>单主线工作台 <span class="chip" style="height:18px;font-size:9px;padding:0 6px">备选</span></h3>
+          <span class="desc">默认永远是行程书；地图只跟当前这一天走，对话从底部指令栏按需浮出。没有视图模式。</span>
+          <span class="tags"><i>无模式</i><i>地图常驻/按需</i><i>2 Tab</i></span>
+        </span>
+        <span class="arrow" id="arrowD"></span>
+      </button>
+
+      <button class="opt" type="button" data-v="a" aria-pressed="false">
+        <span class="thumb" aria-hidden="true">
+          <svg viewBox="0 0 108 76" fill="none">
+            <rect width="108" height="76" fill="var(--surface)"/>
+            <rect x="10" y="8" width="62" height="60" rx="5" fill="var(--bg)" stroke="var(--border)"/>
+            <rect x="16" y="16" width="30" height="4" rx="2" fill="var(--border-strong)"/>
+            <rect x="16" y="24" width="50" height="3" rx="1.5" fill="var(--border)"/>
+            <rect x="16" y="30" width="42" height="3" rx="1.5" fill="var(--border)"/>
+            <rect x="16" y="42" width="50" height="16" rx="4" fill="var(--primary-100)"/>
+            <rect x="78" y="8" width="22" height="60" rx="5" fill="var(--bg)" stroke="var(--primary)"/>
+            <path d="M84 18h10M84 24h10M84 30h7M84 40h10M84 46h8" stroke="var(--primary)" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>
+          </svg>
+        </span>
+        <span class="txt">
+          <span class="kicker">A · 对话优先</span>
+          <h3>对话主线</h3>
+          <span class="desc">对话是家，行程是对话的产物；地图按需，在右侧行程书里出现。</span>
+          <span class="tags"><i>一个主列</i><i>地图按需</i><i>最轻</i></span>
+        </span>
+        <span class="arrow" id="arrowA"></span>
+      </button>
+
+      <button class="opt" type="button" data-v="b" aria-pressed="false">
+        <span class="thumb" aria-hidden="true">
+          <svg viewBox="0 0 108 76" fill="none">
+            <rect width="108" height="76" fill="var(--surface)"/>
+            <rect x="7" y="8" width="22" height="60" rx="5" fill="var(--bg)" stroke="var(--border)"/>
+            <path d="M12 16h12M12 23h12M12 30h9M12 40h12M12 47h8" stroke="var(--border-strong)" stroke-width="1.6" stroke-linecap="round"/>
+            <rect x="33" y="8" width="44" height="60" rx="5" fill="var(--bg)" stroke="var(--border)"/>
+            <rect x="38" y="15" width="24" height="4" rx="2" fill="var(--border-strong)"/>
+            <rect x="38" y="24" width="34" height="11" rx="3" fill="var(--surface-2)"/>
+            <rect x="38" y="38" width="34" height="11" rx="3" fill="var(--surface-2)"/>
+            <rect x="38" y="52" width="26" height="9" rx="3" fill="var(--primary-100)"/>
+            <rect x="81" y="8" width="20" height="60" rx="5" fill="var(--primary-100)" stroke="var(--primary)"/>
+            <path d="M86 18c3 6 2 12 3 18s3 9 3 15" stroke="var(--primary)" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>
+          </svg>
+        </span>
+        <span class="txt">
+          <span class="kicker">B · 文档优先</span>
+          <h3>行程书主线 <span class="rec">已选 · 默认</span></h3>
+          <span class="desc">行程本身就是工作台：目录 / 正文 / 地图，对话收进底部指令栏与右侧上下文。</span>
+          <span class="tags"><i>三块分工</i><i>对话随叫随到</i><i>可长大</i></span>
+        </span>
+        <span class="arrow" id="arrowB"></span>
+      </button>
+
+      <button class="opt" type="button" data-v="c" aria-pressed="false">
+        <span class="thumb" aria-hidden="true">
+          <svg viewBox="0 0 108 76" fill="none">
+            <rect width="108" height="76" fill="var(--map-bg, #F1EFE6)"/>
+            <path d="M0 52c14-4 22 2 34-6s20-4 32-10 26-2 42-8v32H0z" fill="var(--map-green, #DCE7D3)"/>
+            <path d="M56 12c8-2 14 4 14 12s-3 14-2 22-4 12-10 10-6-8-4-16 1-26 2-28z" fill="var(--map-water, #CBDFE6)"/>
+            <rect x="7" y="10" width="30" height="30" rx="5" fill="var(--bg)" stroke="var(--border)"/>
+            <path d="M12 18h18M12 24h14M12 30h18" stroke="var(--border-strong)" stroke-width="1.6" stroke-linecap="round"/>
+            <rect x="7" y="52" width="94" height="18" rx="5" fill="var(--bg)" stroke="var(--border)"/>
+            <rect x="14" y="58" width="30" height="3" rx="1.5" fill="var(--primary)"/>
+            <rect x="14" y="63" width="52" height="3" rx="1.5" fill="var(--border)"/>
+            <circle cx="72" cy="18" r="7" fill="var(--primary)" opacity=".2"/>
+            <circle cx="72" cy="18" r="4.5" fill="var(--primary)"/>
+          </svg>
+        </span>
+        <span class="txt">
+          <span class="kicker">C · 地图优先</span>
+          <h3>地图主线</h3>
+          <span class="desc">打开就是地图，行程是底部抽屉，AI 是随叫随到的助手；最适合出行中。</span>
+          <span class="tags"><i>移动原生</i><i>地图即首页</i><i>出行友好</i></span>
+        </span>
+        <span class="arrow" id="arrowC"></span>
+      </button>
+
+      <div class="hint">
+        <span id="hintIcon"></span>
+        <span>原型里可以直接点：<b>切天、点地点、「改这里」、发消息、确认这一天</b>。改完后 Day 2 的时间会真的变，顶部进度会从 1/5 走到 2/5，并且可以撤销。</span>
+      </div>
+    </section>
+
+    <section class="stage" aria-label="方案预览">
+      <div class="stage-head">
+        <div class="name" id="stageName">方案 B · 行程书主线</div>
+        <div class="stage-tools">
+          <div class="segmented" role="tablist" aria-label="预览尺寸">
+            <button type="button" role="tab" data-mode="phone" aria-selected="true">手机 390</button>
+            <button type="button" role="tab" data-mode="desktop" aria-selected="false">桌面 1440</button>
+          </div>
+          <a class="btn btn-sm" id="openNew" href="./variant-b/index.html" target="_blank" rel="noopener" style="text-decoration:none">新窗口打开 ↗</a>
+        </div>
+      </div>
+      <div class="sandbox-banner" id="sandboxBanner" hidden>
+        <span id="sandboxIcon"></span>
+        <span><b>当前是 DSH 沙盒预览</b>，页面内嵌原型会被拦，下面显示静态截图。可交互版请用浏览器打开
+          <a href="http://127.0.0.1:5181/demo/index.html" target="_blank" rel="noopener">本地预览地址</a>
+          <code style="font-family:var(--font-num);font-size:11px;background:var(--bg);padding:1px 5px;border-radius:4px;border:1px solid var(--border)">http://127.0.0.1:5181/demo/index.html</code>，
+          或点右上角「浏览器打开可交互版」。</span>
+      </div>
+      <div class="stage-body" id="stageBody">
+        <div class="device-wrap" id="deviceWrap"></div>
+        <div class="stage-tip" id="stageTip">原型可直接交互 · 滚动发生在画面内部</div>
+      </div>
+    </section>
+  </main>
+
+  <div class="section-title">
+    <h2>怎么选</h2>
+    <span>要三模式，还是不要模式？先做这个决定</span>
+  </div>
+
+  <table class="compare">
+    <thead>
+      <tr>
+        <th>维度</th><th>A · 对话</th><th>B · 行程书</th><th>C · 地图</th><th class="d">D · 单主线</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><th>第一眼</th><td>对话输入框</td><td>当天行程</td><td>整张地图</td><td class="d"><span class="win">当天行程，无模式</span></td></tr>
+      <tr><th>用户主任务</th><td>说清需求</td><td>看、确认、改</td><td>看路线</td><td class="d">看、确认、改</td></tr>
+      <tr><th>对话的位置</th><td>常驻主列</td><td>底部指令栏 + 右侧分段</td><td>助手浮层</td><td class="d">底部指令栏 + 临时抽屉</td></tr>
+      <tr><th>地图的位置</th><td>按需</td><td>右侧分段</td><td>主画布</td><td class="d">桌面常驻 / 手机按需全屏</td></tr>
+      <tr><th>移动导航</th><td>3 Tab</td><td>3 Tab</td><td>3 Tab</td><td class="d"><span class="win">2 Tab：行程 / 我的</span></td></tr>
+      <tr><th>模式切换</th><td>有（三选一）</td><td>有（三选一）</td><td>有（三选一）</td><td class="d"><span class="win">无</span></td></tr>
+      <tr><th>最强场景</th><td>从零规划</td><td>确认 / 微调 / 分享</td><td>出行中</td><td class="d">确认 / 微调 / 分享</td></tr>
+      <tr><th>最大代价</th><td>地图弱化</td><td>首次规划需阶段</td><td>长对话弱</td><td class="d">首次规划需引导；浮层规则要写清</td></tr>
+      <tr><th>改动成本</th><td>中</td><td>中高</td><td>中</td><td class="d">中高（复用 B 的组件）</td></tr>
+    </tbody>
+  </table>
+
+  <div class="recommend">
+    <div>
+      <h3><span class="rec">已选</span> 三模式，默认行程书（B）</h3>
+      <p>三种视图都保留，只留一个顶层切换；默认进 B：目录 / 文档 / 紧凑地图 / 底部指令栏。移动端 4 个目的地（对话 / 行程 / 地图 / 我的），没有中央麦克风。</p>
+      <ul>
+        <li>默认 B：打开行程先看到当天文档和地图，而不是先选模式。</li>
+        <li>A / C 作为高级视图保留：纯对话、纯地图仍可一键切换，但不再各带一套布局控制。</li>
+        <li>D（单主线）作为备选：如果后续觉得「仍要选模式」是负担，再切到 D。</li>
+      </ul>
+      <p class="cost">落地状态：桌面 B 已实现（目录 / 文档 / 紧凑地图 / 指令栏 / 对话抽屉）；移动 4 Tab + 全屏文档；A/C 视觉对齐待第二轮。</p>
+    </div>
+    <div class="choose">
+      <div class="row"><span id="pickBIcon2"></span><span><b>当前选择</b> 三模式，默认行程书 B。</span></div>
+      <div class="row"><span id="pickAIcon2"></span><span><b>A 对话</b> 作为高级视图保留；适合从零聊。</span></div>
+      <div class="row"><span id="pickDIcon"></span><span><b>D 备选</b> 单主线（无模式）；如果你改主意再走。</span></div>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <span>原型与产品同源 token：墨绿 #1D6F5C / 琥珀 #E8833A / 明暗双主题</span>
+    <span>截图：<a href="./variant-a/index.html" target="_blank" rel="noopener">A</a> · <a href="./variant-b/index.html" target="_blank" rel="noopener">B</a> · <a href="./variant-c/index.html" target="_blank" rel="noopener">C</a> · <a href="./variant-d/index.html" target="_blank" rel="noopener">D</a></span>
+    <span style="margin-inline-start:auto">静态原型 · 无后端 · 可直接用浏览器打开</span>
+  </footer>
+</div>
+
+<script src="./shared/icons.js"></script>
+<script src="./shared/shots.js"></script>
+<script>
+  const VARIANTS = {
+    a: { name: '方案 A · 对话主线', file: './variant-a/index.html', label: '对话是家，行程按需打开' },
+    b: { name: '方案 B · 行程书主线', file: './variant-b/index.html', label: '行程是工作台，对话收进指令栏' },
+    c: { name: '方案 C · 地图主线', file: './variant-c/index.html', label: '地图是家，行程是底部抽屉' },
+    d: { name: '方案 D · 单主线工作台', file: './variant-d/index.html', label: '没有模式：文档主线，地图/对话按需出现' },
+  };
+  const params = new URLSearchParams(location.search);
+  let current = params.get('v') && VARIANTS[params.get('v')] ? params.get('v') : 'b';
+  let mode = 'phone';
+  // DSH 的文档预览把页面装进 blob: iframe，内嵌 iframe 会被解析成 blob 子路径而 404；
+  // 用静态截图兜底，并给出本地 http 预览入口。?sandbox=1 可本地模拟。
+  const SANDBOXED = location.protocol === 'blob:' || params.get('sandbox') === '1';
+  const LIVE_ORIGIN = 'http://127.0.0.1:5181';
+
+  const deviceWrap = document.getElementById('deviceWrap');
+  const stageBody = document.getElementById('stageBody');
+  const stageName = document.getElementById('stageName');
+  const openNew = document.getElementById('openNew');
+  const sandboxBanner = document.getElementById('sandboxBanner');
+  const stageTip = document.getElementById('stageTip');
+  const opts = [...document.querySelectorAll('.opt')];
+
+  function icon(name, size) {
+    return '<span class="ic" style="display:inline-flex">' + TPIcon(name, size || 16) + '</span>';
+  }
+
+  document.getElementById('brandIcon').innerHTML = TPIcon('logo', 24);
+  document.getElementById('hintIcon').innerHTML = icon('info', 16);
+document.getElementById('sandboxIcon').innerHTML = icon('warn', 16);
+  document.getElementById('pickDIcon').innerHTML = icon('book', 15);
+  document.getElementById('pickAIcon2').innerHTML = icon('chat', 15);
+  document.getElementById('pickBIcon2').innerHTML = icon('book', 15);
+  document.getElementById('arrowA').innerHTML = TPIcon('right', 14);
+  document.getElementById('arrowB').innerHTML = TPIcon('right', 14);
+  document.getElementById('arrowC').innerHTML = TPIcon('right', 14);
+  document.getElementById('arrowD').innerHTML = TPIcon('right', 14);
+
+  function liveUrl() {
+    return SANDBOXED
+      ? LIVE_ORIGIN + '/demo/variant-' + current + '/index.html'
+      : './variant-' + current + '/index.html';
+  }
+
+  function render() {
+    opts.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.v === current)));
+    const v = VARIANTS[current];
+    stageName.textContent = v.name;
+    openNew.href = liveUrl();
+    sandboxBanner.hidden = !SANDBOXED;
+    openNew.textContent = SANDBOXED ? '浏览器打开可交互版 ↗' : '新窗口打开 ↗';
+    stageTip.textContent = SANDBOXED
+      ? '静态截图 · 用浏览器打开可交互版'
+      : '原型可直接交互 · 滚动发生在画面内部';
+    document.title = 'Trace Planner · ' + v.name + ' 预览';
+
+    const shots = window.TP_SHOTS && window.TP_SHOTS[current];
+    if (mode === 'phone') {
+      deviceWrap.innerHTML = SANDBOXED && shots
+        ? '<div class="device"><div class="screen"><img class="shot" src="' + shots.m + '" alt="' + v.name + ' 静态预览"></div></div>'
+        : '<div class="device">' +
+            '<div class="screen"><iframe src="' + v.file + '" title="' + v.name + ' 手机预览"></iframe></div>' +
+          '</div>';
+    } else {
+      deviceWrap.innerHTML = SANDBOXED && shots
+        ? '<div class="browser">' +
+            '<div class="browser-bar"><i></i><i></i><i></i><span class="url">trace-planner.app / ' + current + '</span></div>' +
+            '<img class="shot-desktop" src="' + shots.d + '" alt="' + v.name + ' 桌面静态预览">' +
+          '</div>'
+        : '<div class="browser">' +
+            '<div class="browser-bar"><i></i><i></i><i></i><span class="url">trace-planner.app / ' + current + '</span></div>' +
+            '<iframe src="' + v.file + '" title="' + v.name + ' 桌面预览"></iframe>' +
+          '</div>';
+    }
+    requestAnimationFrame(fit);
+  }
+
+  function fit() {
+    const available = stageBody.clientWidth - (window.innerWidth < 767 ? 28 : 52);
+    const node = deviceWrap.firstElementChild;
+    if (!node) return;
+    if (mode === 'phone') {
+      const baseW = 410, baseH = 864;
+      const s = Math.min(1, available / baseW, window.innerWidth < 767 ? .78 : 1);
+      node.style.transform = 'scale(' + s + ')';
+      deviceWrap.style.width = (baseW * s) + 'px';
+      deviceWrap.style.height = (baseH * s) + 'px';
+      stageBody.style.minHeight = (baseH * s + 56) + 'px';
+    } else {
+      const baseW = 1440, baseH = 900;
+      const s = Math.min(1, available / baseW);
+      node.style.transform = 'scale(' + s + ')';
+      deviceWrap.style.width = (baseW * s) + 'px';
+      deviceWrap.style.height = ((baseH + 30) * s) + 'px';
+      stageBody.style.minHeight = ((baseH + 30) * s + 56) + 'px';
+    }
+  }
+
+  opts.forEach(btn => btn.addEventListener('click', () => {
+    current = btn.dataset.v;
+    const url = new URL(location.href);
+    url.searchParams.set('v', current);
+    history.replaceState(null, '', url);
+    render();
+    // 窄屏时选项卡在预览上方，选中后把预览带进视野，避免「点了没反应」
+    if (window.innerWidth <= 1080) {
+      document.querySelector('.stage').scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    }
+  }));
+
+  document.querySelectorAll('[data-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      mode = btn.dataset.mode;
+      document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-selected', String(b === btn)));
+      render();
+    });
+  });
+
+  window.addEventListener('resize', fit);
+  render();
+</script>
+</body>
+</html>

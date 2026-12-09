@@ -1,0 +1,3488 @@
+{
+  "trip": {
+    "trip_id": "xj-progressive-demo",
+    "title": "北疆 3 日小环线 · 五一自驾",
+    "version": 3,
+    "constraints": {
+      "origin": "上海",
+      "destination": "新疆",
+      "date_range": {
+        "start": "2026-05-01",
+        "end": "2026-05-03",
+        "note": null
+      },
+      "travelers": 2,
+      "budget": {
+        "total": 12000.0,
+        "level": "mid",
+        "per_person_est": null
+      },
+      "transport_mode": "self_drive",
+      "vehicle": null,
+      "pace": "relaxed",
+      "diet": [],
+      "must_go": [
+        {
+          "name": "独库公路",
+          "amap_poi_id": null,
+          "lng": null,
+          "lat": null,
+          "city": null,
+          "source_ref": null,
+          "season_closure": {
+            "open_from": "06-01",
+            "open_to": "10-15",
+            "note": "往年 6 月上旬才通车，五一大概率仍在管制",
+            "source_ref": null
+          }
+        }
+      ],
+      "must_avoid": [],
+      "assumptions": [
+        "按 2 人、中等预算估算",
+        "5.1–5.3 三天，乌市取还车"
+      ]
+    },
+    "days": [
+      {
+        "day_index": 1,
+        "date": "2026-05-01",
+        "theme": "上海→乌鲁木齐 · 天山天池",
+        "rhythm": {
+          "wake": "09:00:00",
+          "sleep": "22:00:00"
+        },
+        "stops": [
+          {
+            "stop_id": "s_715640cb",
+            "seq": 1,
+            "poi": {
+              "name": "天山天池",
+              "amap_poi_id": "B0FFH2N3C1",
+              "lng": 88.1247,
+              "lat": 43.8842,
+              "city": "昌吉",
+              "address": null,
+              "source_ref": "poi:de99ed945844"
+            },
+            "activities": [
+              {
+                "activity_id": "a_18f478d8",
+                "seq": 1,
+                "type": "visit",
+                "title": "天山天池 · 半日环湖",
+                "time_window": {
+                  "start": "09:00:00",
+                  "end": "12:30:00"
+                },
+                "note": "上午光线好，下午逆光",
+                "tips": [],
+                "transit_from_prev": null,
+                "transit_detail": null,
+                "ticket": null,
+                "source_refs": []
+              }
+            ],
+            "opening_hours": null
+          },
+          {
+            "stop_id": "s_731cc124",
+            "seq": 2,
+            "poi": {
+              "name": "新疆国际大巴扎",
+              "amap_poi_id": "B0FFG1K9A0",
+              "lng": 87.6165,
+              "lat": 43.7915,
+              "city": "乌鲁木齐",
+              "address": null,
+              "source_ref": "poi:66b08258f2fb"
+            },
+            "activities": [
+              {
+                "activity_id": "a_4c81c503",
+                "seq": 1,
+                "type": "meal",
+                "title": "午餐 · 自行安排",
+                "time_window": {
+                  "start": "13:30:00",
+                  "end": "14:30:00"
+                },
+                "note": null,
+                "tips": [],
+                "transit_from_prev": null,
+                "transit_detail": null,
+                "ticket": null,
+                "source_refs": []
+              },
+              {
+                "activity_id": "a_359956a1",
+                "seq": 2,
+                "type": "visit",
+                "title": "新疆国际大巴扎 · 老城闲逛",
+                "time_window": {
+                  "start": "15:00:00",
+                  "end": "17:30:00"
+                },
+                "note": null,
+                "tips": [],
+                "transit_from_prev": null,
+                "transit_detail": null,
+                "ticket": null,
+                "source_refs": []
+              },
+              {
+                "activity_id": "a_aedff3c9",
+                "seq": 3,
+                "type": "meal",
+                "title": "晚餐 · 自行安排",
+                "time_window": {
+                  "start": "18:00:00",
+                  "end": "19:00:00"
+                },
+                "note": null,
+                "tips": [],
+                "transit_from_prev": null,
+                "transit_detail": null,
+                "ticket": null,
+                "source_refs": []
+              },
+              {
+                "activity_id": "a_8ef9b1ed",
+                "seq": 4,
+                "type": "stay",
+                "title": "住宿 · 乌鲁木齐（自行安排）",
+                "time_window": {
+                  "start": "20:00:00",
+                  "end": "21:00:00"
+                },
+                "note": null,
+                "tips": [],
+                "transit_from_prev": null,
+                "transit_detail": null,
+                "ticket": null,
+                "source_refs": []
+              }
+            ],
+            "opening_hours": null
+          }
+        ],
+        "status": "confirmed",
+        "confirm_memo": null,
+        "overnight": "乌鲁木齐"
+      },
+      {
+        "day_index": 2,
+        "date": "2026-05-02",
+        "theme": "乌市→可可托海 · 额尔齐斯大峡谷",
+        "rhythm": {
+          "wake": "09:00:00",
+          "sleep": "23:00:00"
+        },
+        "stops": [
+          {
+            "stop_id": "s_b4b07a22",
+            "seq": 1,
+            "poi": {
+              "name": "可可托海景区",
+              "amap_poi_id": "B0FFHR22K1",
+              "lng": 89.7204,
+              "lat": 47.1912,
+              "city": "富蕴",
+              "address": null,
+              "source_ref": "poi:58fac39c9dde"
+            },
+            "activities": [
+              {
+                "activity_id": "a_4de16b3c",
+                "seq": 1,
+                "type": "visit",
+                "title": "可可托海景区 · 额尔齐斯大峡谷",
+                "time_window": {
+                  "start": "09:30:00",
+                  "end": "13:00:00"
+                },
+                "note": "核心是神钟山与额河峡谷",
+                "tips": [],
+                "transit_from_prev": null,
+                "transit_detail": null,
+                "ticket": null,
+                "source_refs": []
+              },
+              {
+                "activity_id": "a_9597ee70",
+                "seq": 2,
+                "type": "meal",
+                "title": "午餐 · 自行安排",
+                "time_window": {
+                  "start": "13:00:00",
+                  "end": "14:00:00"
+                },
+                "note": null,
+                "tips": [],
+                "transit_from_prev": null,
+                "transit_detail": null,
+                "ticket": null,
+                "source_refs": []
+              },
+              {
+                "activity_id": "a_fa9802c7",
+                "seq": 3,
+                "type": "stay",
+                "title": "住宿 · 可可托海（自行安排）",
+                "time_window": {
+                  "start": "21:10:00",
+                  "end": "22:10:00"
+                },
+                "note": null,
+                "tips": [],
+                "transit_from_prev": null,
+                "transit_detail": null,
+                "ticket": null,
+                "source_refs": []
+              }
+            ],
+            "opening_hours": null
+          },
+          {
+            "stop_id": "s_289af179",
+            "seq": 2,
+            "poi": {
+              "name": "阿勒泰市克兰河",
+              "amap_poi_id": "B0FFHA11K1",
+              "lng": 88.1396,
+              "lat": 47.8452,
+              "city": "阿勒泰",
+              "address": null,
+              "source_ref": "poi:f60b760658fb"
+            },
+            "activities": [
+              {
+                "activity_id": "a_1ca3390b",
+                "seq": 1,
+                "type": "visit",
+                "title": "阿勒泰克兰河 · 傍晚散步",
+                "time_window": {
+                  "start": "17:00:00",
+                  "end": "18:30:00"
+                },
+                "note": null,
+                "tips": [],
+                "transit_from_prev": null,
+                "transit_detail": null,
+                "ticket": null,
+                "source_refs": []
+              },
+              {
+                "activity_id": "a_76db6d50",
+                "seq": 2,
+                "type": "meal",
+                "title": "晚餐 · 自行安排",
+                "time_window": {
+                  "start": "18:45:00",
+                  "end": "19:45:00"
+                },
+                "note": null,
+                "tips": [],
+                "transit_from_prev": null,
+                "transit_detail": null,
+                "ticket": null,
+                "source_refs": []
+              }
+            ],
+            "opening_hours": null
+          }
+        ],
+        "status": "proposed",
+        "confirm_memo": "Day 2 · 可可托海为主，加阿勒泰傍晚散步；拒绝了「一天赶到禾木」的方案（车程 6h+）",
+        "overnight": "可可托海"
+      },
+      {
+        "day_index": 3,
+        "date": "2026-05-03",
+        "theme": "可可托海→禾木 · 长途日",
+        "rhythm": {
+          "wake": "09:00:00",
+          "sleep": "23:00:00"
+        },
+        "stops": [
+          {
+            "stop_id": "s_4cef1dc2",
+            "seq": 1,
+            "poi": {
+              "name": "布尔津五彩滩",
+              "amap_poi_id": "B0FFHB22K1",
+              "lng": 86.8744,
+              "lat": 47.8045,
+              "city": "布尔津",
+              "address": null,
+              "source_ref": "poi:f0b93b23e73a"
+            },
+            "activities": [],
+            "opening_hours": null
+          }
+        ],
+        "status": "skeleton",
+        "confirm_memo": null,
+        "overnight": "禾木"
+      }
+    ],
+    "revision_log": [
+      {
+        "version": 1,
+        "turn_seq": 3,
+        "summary": "生成 3 天骨架：乌市—可可托海—禾木",
+        "user_request": "选 A",
+        "op_count": 3,
+        "changed_stop_ids": [
+          "*"
+        ],
+        "changed_activity_ids": [
+          "*"
+        ],
+        "created_at": "2026-11-01T17:11:05.974862+00:00"
+      },
+      {
+        "version": 2,
+        "turn_seq": 4,
+        "summary": "填充 Day 1：上海→乌鲁木齐 · 天山天池",
+        "user_request": null,
+        "op_count": 4,
+        "changed_stop_ids": [
+          "s_715640cb",
+          "s_731cc124",
+          "s_d6b74f8c"
+        ],
+        "changed_activity_ids": [
+          "a_18f478d8",
+          "a_359956a1",
+          "a_4c81c503",
+          "a_8ef9b1ed",
+          "a_aedff3c9"
+        ],
+        "created_at": "2026-11-01T17:11:05.983998+00:00"
+      },
+      {
+        "version": 3,
+        "turn_seq": 6,
+        "summary": "填充 Day 2：乌市→可可托海 · 额尔齐斯大峡谷",
+        "user_request": "继续规划 Day 2",
+        "op_count": 4,
+        "changed_stop_ids": [
+          "s_289af179",
+          "s_78ea9be3",
+          "s_b4b07a22"
+        ],
+        "changed_activity_ids": [
+          "a_1ca3390b",
+          "a_4de16b3c",
+          "a_76db6d50",
+          "a_9597ee70",
+          "a_fa9802c7"
+        ],
+        "created_at": "2026-11-01T17:11:05.992592+00:00"
+      }
+    ],
+    "created_at": "2026-11-01T17:11:05.974759+00:00",
+    "updated_at": "2026-11-01T17:11:05.992577+00:00",
+    "status": "planning",
+    "skeleton_confirmed": true,
+    "decision_log": [
+      {
+        "seq": 1,
+        "day_index": 1,
+        "kind": "confirm",
+        "text": "Day 1 · 天池放上午（光线+人少），大巴扎留傍晚；拒绝了「天池+南山」的双景点方案（太赶）",
+        "turn_id": null,
+        "created_at": "2026-11-01T17:11:05.986414+00:00"
+      }
+    ],
+    "plan_flow": "progressive"
+  },
+  "last_seq": 55,
+  "events": [
+    {
+      "seq": 1,
+      "type": "message",
+      "payload": {
+        "role": "user",
+        "text": "马上五一了，我想去新疆，给个 3 天路线",
+        "at": "01:11",
+        "context_tags": []
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "418621e1704d4b02ab603cfbf216c615",
+      "created_at": "2026-11-01T17:11:05.960883+00:00"
+    },
+    {
+      "seq": 2,
+      "type": "thinking",
+      "payload": {
+        "text": "先确认 7 件事，再开始检索；跳过的项会写进 assumptions，而不是凭空假设。",
+        "done": true
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "418621e1704d4b02ab603cfbf216c615",
+      "created_at": "2026-11-01T17:11:05.961316+00:00"
+    },
+    {
+      "seq": 3,
+      "type": "ask_user",
+      "payload": {
+        "ask_id": "ask_trip_basics",
+        "intro": "为了排出合适的路线，先确认这几件事（都可以跳过）",
+        "purpose": "other",
+        "questions": [
+          {
+            "question": "几个人去？",
+            "multi": false,
+            "options": [
+              {
+                "id": "p1",
+                "label": "1 人",
+                "note_hint": null
+              },
+              {
+                "id": "p2",
+                "label": "2 人",
+                "note_hint": "默认按 2 人估算"
+              },
+              {
+                "id": "p3",
+                "label": "3–4 人",
+                "note_hint": null
+              }
+            ],
+            "note_hint": "影响门票、包车与自驾座位",
+            "input": "chips"
+          },
+          {
+            "question": "什么时候去？",
+            "multi": false,
+            "options": [
+              {
+                "id": "wuyi",
+                "label": "五一",
+                "note_hint": null
+              },
+              {
+                "id": "duanwu",
+                "label": "端午",
+                "note_hint": null
+              },
+              {
+                "id": "other",
+                "label": "其他日期",
+                "note_hint": "例如：6.6–6.13"
+              }
+            ],
+            "note_hint": "影响季节性开放、机票与节假日加价",
+            "input": "date"
+          },
+          {
+            "question": "想去哪里？",
+            "multi": true,
+            "options": [
+              {
+                "id": "xinjiang",
+                "label": "新疆",
+                "note_hint": null
+              },
+              {
+                "id": "xizang",
+                "label": "西藏",
+                "note_hint": null
+              },
+              {
+                "id": "yunnan",
+                "label": "云南",
+                "note_hint": null
+              },
+              {
+                "id": "other",
+                "label": "其他地方",
+                "note_hint": "写城市或区域，例如：川西"
+              }
+            ],
+            "note_hint": "目的地必须拿到，其余项可以跳过",
+            "input": "chips"
+          },
+          {
+            "question": "去几天？",
+            "multi": false,
+            "options": [
+              {
+                "id": "d3",
+                "label": "3 天",
+                "note_hint": "Demo 用 3 天"
+              },
+              {
+                "id": "d5",
+                "label": "5 天",
+                "note_hint": null
+              },
+              {
+                "id": "d8",
+                "label": "8 天",
+                "note_hint": null
+              }
+            ],
+            "note_hint": "决定 days 的长度",
+            "input": "chips"
+          },
+          {
+            "question": "从哪个城市出发？",
+            "multi": false,
+            "options": [
+              {
+                "id": "sh",
+                "label": "上海",
+                "note_hint": null
+              },
+              {
+                "id": "bj",
+                "label": "北京",
+                "note_hint": null
+              },
+              {
+                "id": "cd",
+                "label": "成都",
+                "note_hint": null
+              }
+            ],
+            "note_hint": "影响机票与首末日安排",
+            "input": "city"
+          },
+          {
+            "question": "主要交通形态？",
+            "multi": false,
+            "options": [
+              {
+                "id": "drive",
+                "label": "全程自驾",
+                "note_hint": null
+              },
+              {
+                "id": "flight_drive",
+                "label": "飞机 + 当地租车",
+                "note_hint": null
+              },
+              {
+                "id": "charter",
+                "label": "包车",
+                "note_hint": null
+              }
+            ],
+            "note_hint": "决定路线结构与全程导航方式",
+            "input": "chips"
+          },
+          {
+            "question": "同行人有什么忌口？",
+            "multi": true,
+            "options": [
+              {
+                "id": "none",
+                "label": "没有",
+                "note_hint": null
+              },
+              {
+                "id": "halal",
+                "label": "清真",
+                "note_hint": null
+              },
+              {
+                "id": "veg",
+                "label": "素食",
+                "note_hint": null
+              }
+            ],
+            "note_hint": "只影响本趟，不会写进长期口味档案",
+            "input": "chips"
+          }
+        ],
+        "allow_note": true,
+        "allow_skip": true
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "418621e1704d4b02ab603cfbf216c615",
+      "created_at": "2026-11-01T17:11:05.961661+00:00"
+    },
+    {
+      "seq": 4,
+      "type": "message",
+      "payload": {
+        "role": "user",
+        "text": "（回答提问）",
+        "at": "01:11",
+        "context_tags": [],
+        "hidden": true,
+        "answer_to": "ask_trip_basics",
+        "answers": [
+          {
+            "question_index": 0,
+            "option_ids": [
+              "p2"
+            ],
+            "note": "",
+            "free_text": null,
+            "value": null
+          },
+          {
+            "question_index": 1,
+            "option_ids": [
+              "wuyi"
+            ],
+            "note": "",
+            "free_text": null,
+            "value": null
+          },
+          {
+            "question_index": 2,
+            "option_ids": [
+              "xinjiang"
+            ],
+            "note": "",
+            "free_text": null,
+            "value": null
+          },
+          {
+            "question_index": 3,
+            "option_ids": [
+              "d3"
+            ],
+            "note": "",
+            "free_text": null,
+            "value": null
+          },
+          {
+            "question_index": 4,
+            "option_ids": [
+              "sh"
+            ],
+            "note": "",
+            "free_text": null,
+            "value": null
+          },
+          {
+            "question_index": 5,
+            "option_ids": [
+              "drive"
+            ],
+            "note": "",
+            "free_text": null,
+            "value": null
+          },
+          {
+            "question_index": 6,
+            "option_ids": [
+              "none"
+            ],
+            "note": "",
+            "free_text": null,
+            "value": null
+          }
+        ]
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "df2422163cb7466ca8c41fa81b353e66",
+      "created_at": "2026-11-01T17:11:05.962367+00:00"
+    },
+    {
+      "seq": 5,
+      "type": "thinking",
+      "payload": {
+        "text": "信息齐了：3 天、上海出发、自驾。先派子 Agent 为整趟建素材库。",
+        "done": true
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "df2422163cb7466ca8c41fa81b353e66",
+      "created_at": "2026-11-01T17:11:05.962905+00:00"
+    },
+    {
+      "seq": 6,
+      "type": "subagent",
+      "payload": {
+        "task_id": "d-route",
+        "role": "route",
+        "state": "started",
+        "goal": "3 天北疆路线与分天建议"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "df2422163cb7466ca8c41fa81b353e66",
+      "created_at": "2026-11-01T17:11:05.963220+00:00"
+    },
+    {
+      "seq": 7,
+      "type": "subagent",
+      "payload": {
+        "task_id": "d-route",
+        "role": "route",
+        "state": "finished",
+        "status": "ok",
+        "summary": "北疆 3 天可走「乌市—可可托海—禾木」小环线，单日车程 ≤5h。",
+        "findings_count": 2,
+        "gaps": [
+          "禾木观景台日出机位未核实"
+        ]
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "df2422163cb7466ca8c41fa81b353e66",
+      "created_at": "2026-11-01T17:11:05.963517+00:00"
+    },
+    {
+      "seq": 8,
+      "type": "tool_call",
+      "payload": {
+        "call_id": "mock_dispatch_research_65963",
+        "tool": "dispatch_research",
+        "args": {
+          "tasks": [
+            {
+              "task_id": "d-route",
+              "role": "route",
+              "goal": "3 天北疆路线"
+            }
+          ]
+        },
+        "summary": "正在派 1 个子 Agent 并行调研…",
+        "verbose": "{\"tasks\": [{\"task_id\": \"d-route\", \"role\": \"route\", \"goal\": \"3 天北疆路线\"}]}"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "df2422163cb7466ca8c41fa81b353e66",
+      "created_at": "2026-11-01T17:11:05.963844+00:00"
+    },
+    {
+      "seq": 9,
+      "type": "tool_result",
+      "payload": {
+        "call_id": "mock_dispatch_research_65963",
+        "tool": "dispatch_research",
+        "ok": false,
+        "summary": "子 Agent 调研未配置：演示模式 / Mock provider 下不派真实调研，请在「接入配置」里接入模型后再试",
+        "data": {
+          "ok": false,
+          "error": "not_configured",
+          "missing": "LLM"
+        },
+        "error": {
+          "tool": "dispatch_research",
+          "code": "not_configured",
+          "message": "子 Agent 调研未配置：演示模式 / Mock provider 下不派真实调研，请在「接入配置」里接入模型后再试",
+          "retryable": false
+        },
+        "duration_ms": 0
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "df2422163cb7466ca8c41fa81b353e66",
+      "created_at": "2026-11-01T17:11:05.964176+00:00"
+    },
+    {
+      "seq": 10,
+      "type": "thinking",
+      "payload": {
+        "text": "2 条调研结论已沉淀进 trip 级知识库（禾木日出 / 五彩滩光线）。",
+        "done": true
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "df2422163cb7466ca8c41fa81b353e66",
+      "created_at": "2026-11-01T17:11:05.965142+00:00"
+    },
+    {
+      "seq": 11,
+      "type": "message",
+      "payload": {
+        "role": "assistant",
+        "text": "调研做完了，给你两条 3 天的路线方案（都从上海出发、乌市取车还车）：\n\n**方案 A · 北疆小环线（推荐）**\n- Day 1 上海→乌鲁木齐 · 天山天池，宿乌市\n- Day 2 乌市→可可托海 · 额尔齐斯大峡谷，宿可可托海\n- Day 3 可可托海→禾木 · 长途日，宿禾木\n- 适合第一次来、想看草原+峡谷+村落的人；代价是 Day 3 车程约 4.5 小时。\n\n**方案 B · 城市慢线**\n- Day 1 乌市老城与博物馆，Day 2 吐鲁番，Day 3 天山天池返程\n- 车程最短，但它看不到禾木，五一期间吐鲁番白天偏热。",
+        "at": "01:11",
+        "model": "Mock · Trace Planner"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "df2422163cb7466ca8c41fa81b353e66",
+      "created_at": "2026-11-01T17:11:05.965552+00:00"
+    },
+    {
+      "seq": 12,
+      "type": "ask_user",
+      "payload": {
+        "ask_id": "ask_outline_mock",
+        "intro": "两条路线，选一条我来出骨架",
+        "purpose": "outline",
+        "questions": [
+          {
+            "question": "走哪条？",
+            "multi": false,
+            "options": [
+              {
+                "id": "a",
+                "label": "A · 北疆小环线",
+                "note_hint": "禾木+可可托海，Day 3 车程长"
+              },
+              {
+                "id": "b",
+                "label": "B · 城市慢线",
+                "note_hint": "车程短，看不到禾木"
+              }
+            ],
+            "note_hint": null,
+            "input": "chips"
+          }
+        ],
+        "allow_note": true,
+        "allow_skip": true
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "df2422163cb7466ca8c41fa81b353e66",
+      "created_at": "2026-11-01T17:11:05.965918+00:00"
+    },
+    {
+      "seq": 13,
+      "type": "message",
+      "payload": {
+        "role": "user",
+        "text": "选 A",
+        "at": "01:11",
+        "context_tags": [],
+        "hidden": true,
+        "answer_to": "ask_outline_mock",
+        "answers": [
+          {
+            "question_index": 0,
+            "option_ids": [
+              "a"
+            ],
+            "note": "",
+            "free_text": null,
+            "value": null
+          }
+        ]
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "0138d7b11cca499b85eb179508e09e8a",
+      "created_at": "2026-11-01T17:11:05.966715+00:00"
+    },
+    {
+      "seq": 14,
+      "type": "tool_call",
+      "payload": {
+        "call_id": "mock_search_poi_65967",
+        "tool": "search_poi",
+        "args": {
+          "keyword": "天山天池",
+          "city": "乌鲁木齐"
+        },
+        "summary": "正在搜索「天山天池」…",
+        "verbose": "{\"keyword\": \"天山天池\", \"city\": \"乌鲁木齐\"}"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "0138d7b11cca499b85eb179508e09e8a",
+      "created_at": "2026-11-01T17:11:05.967180+00:00"
+    },
+    {
+      "seq": 15,
+      "type": "tool_result",
+      "payload": {
+        "call_id": "mock_search_poi_65967",
+        "tool": "search_poi",
+        "ok": true,
+        "summary": "搜索「天山天池」· 2 条结果",
+        "data": {
+          "source": "mock",
+          "results": [
+            {
+              "name": "天山天池",
+              "amap_poi_id": "B0FFH2N3C1",
+              "lng": 88.1247,
+              "lat": 43.8842,
+              "city": "昌吉",
+              "address": "阜康市准噶尔路",
+              "category": "景点",
+              "rating": 4.7,
+              "source_ref": "poi:de99ed945844"
+            },
+            {
+              "name": "乌鲁木齐天山大厦",
+              "amap_poi_id": "B0FFG1K9A4",
+              "lng": 87.6038,
+              "lat": 43.8002,
+              "city": "乌鲁木齐",
+              "address": "天山区新华北路",
+              "category": "酒店",
+              "rating": 4.5,
+              "source_ref": "poi:e0ea2819a784"
+            }
+          ]
+        },
+        "error": null,
+        "duration_ms": 0
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "0138d7b11cca499b85eb179508e09e8a",
+      "created_at": "2026-11-01T17:11:05.967927+00:00"
+    },
+    {
+      "seq": 16,
+      "type": "tool_call",
+      "payload": {
+        "call_id": "mock_search_poi_65968",
+        "tool": "search_poi",
+        "args": {
+          "keyword": "新疆国际大巴扎",
+          "city": null
+        },
+        "summary": "正在搜索「新疆国际大巴扎」…",
+        "verbose": "{\"keyword\": \"新疆国际大巴扎\", \"city\": null}"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "0138d7b11cca499b85eb179508e09e8a",
+      "created_at": "2026-11-01T17:11:05.968216+00:00"
+    },
+    {
+      "seq": 17,
+      "type": "tool_result",
+      "payload": {
+        "call_id": "mock_search_poi_65968",
+        "tool": "search_poi",
+        "ok": true,
+        "summary": "搜索「新疆国际大巴扎」· 1 条结果",
+        "data": {
+          "source": "mock",
+          "results": [
+            {
+              "name": "新疆国际大巴扎",
+              "amap_poi_id": "B0FFG1K9A0",
+              "lng": 87.6165,
+              "lat": 43.7915,
+              "city": "乌鲁木齐",
+              "address": "天山区解放南路8号",
+              "category": "景点",
+              "rating": 4.6,
+              "source_ref": "poi:66b08258f2fb"
+            }
+          ]
+        },
+        "error": null,
+        "duration_ms": 0
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "0138d7b11cca499b85eb179508e09e8a",
+      "created_at": "2026-11-01T17:11:05.968831+00:00"
+    },
+    {
+      "seq": 18,
+      "type": "tool_call",
+      "payload": {
+        "call_id": "mock_search_poi_65969",
+        "tool": "search_poi",
+        "args": {
+          "keyword": "可可托海景区",
+          "city": null
+        },
+        "summary": "正在搜索「可可托海景区」…",
+        "verbose": "{\"keyword\": \"可可托海景区\", \"city\": null}"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "0138d7b11cca499b85eb179508e09e8a",
+      "created_at": "2026-11-01T17:11:05.969134+00:00"
+    },
+    {
+      "seq": 19,
+      "type": "tool_result",
+      "payload": {
+        "call_id": "mock_search_poi_65969",
+        "tool": "search_poi",
+        "ok": true,
+        "summary": "搜索「可可托海景区」· 2 条结果",
+        "data": {
+          "source": "mock",
+          "results": [
+            {
+              "name": "可可托海景区",
+              "amap_poi_id": "B0FFHR22K1",
+              "lng": 89.7204,
+              "lat": 47.1912,
+              "city": "富蕴",
+              "address": "可可托海镇",
+              "category": "景点",
+              "rating": 4.8,
+              "source_ref": "poi:58fac39c9dde"
+            },
+            {
+              "name": "可可托海镇宝石宾馆",
+              "amap_poi_id": "B0FFHR22K2",
+              "lng": 89.7031,
+              "lat": 47.2051,
+              "city": "富蕴",
+              "address": "可可托海镇",
+              "category": "酒店",
+              "rating": 4.3,
+              "source_ref": "poi:b706f81ed10a"
+            }
+          ]
+        },
+        "error": null,
+        "duration_ms": 0
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "0138d7b11cca499b85eb179508e09e8a",
+      "created_at": "2026-11-01T17:11:05.969774+00:00"
+    },
+    {
+      "seq": 20,
+      "type": "tool_call",
+      "payload": {
+        "call_id": "mock_search_poi_65969",
+        "tool": "search_poi",
+        "args": {
+          "keyword": "阿勒泰市克兰河",
+          "city": null
+        },
+        "summary": "正在搜索「阿勒泰市克兰河」…",
+        "verbose": "{\"keyword\": \"阿勒泰市克兰河\", \"city\": null}"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "0138d7b11cca499b85eb179508e09e8a",
+      "created_at": "2026-11-01T17:11:05.970080+00:00"
+    },
+    {
+      "seq": 21,
+      "type": "tool_result",
+      "payload": {
+        "call_id": "mock_search_poi_65969",
+        "tool": "search_poi",
+        "ok": true,
+        "summary": "搜索「阿勒泰市克兰河」· 1 条结果",
+        "data": {
+          "source": "mock",
+          "results": [
+            {
+              "name": "阿勒泰市克兰河",
+              "amap_poi_id": "B0FFHA11K1",
+              "lng": 88.1396,
+              "lat": 47.8452,
+              "city": "阿勒泰",
+              "address": "阿勒泰市",
+              "category": "景点",
+              "rating": 4.4,
+              "source_ref": "poi:f60b760658fb"
+            }
+          ]
+        },
+        "error": null,
+        "duration_ms": 0
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "0138d7b11cca499b85eb179508e09e8a",
+      "created_at": "2026-11-01T17:11:05.970730+00:00"
+    },
+    {
+      "seq": 22,
+      "type": "tool_call",
+      "payload": {
+        "call_id": "mock_search_poi_65970",
+        "tool": "search_poi",
+        "args": {
+          "keyword": "布尔津五彩滩",
+          "city": null
+        },
+        "summary": "正在搜索「布尔津五彩滩」…",
+        "verbose": "{\"keyword\": \"布尔津五彩滩\", \"city\": null}"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "0138d7b11cca499b85eb179508e09e8a",
+      "created_at": "2026-11-01T17:11:05.971054+00:00"
+    },
+    {
+      "seq": 23,
+      "type": "tool_result",
+      "payload": {
+        "call_id": "mock_search_poi_65970",
+        "tool": "search_poi",
+        "ok": true,
+        "summary": "搜索「布尔津五彩滩」· 1 条结果",
+        "data": {
+          "source": "mock",
+          "results": [
+            {
+              "name": "布尔津五彩滩",
+              "amap_poi_id": "B0FFHB22K1",
+              "lng": 86.8744,
+              "lat": 47.8045,
+              "city": "布尔津",
+              "address": "布尔津县",
+              "category": "景点",
+              "rating": 4.6,
+              "source_ref": "poi:f0b93b23e73a"
+            }
+          ]
+        },
+        "error": null,
+        "duration_ms": 0
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "0138d7b11cca499b85eb179508e09e8a",
+      "created_at": "2026-11-01T17:11:05.971714+00:00"
+    },
+    {
+      "seq": 24,
+      "type": "tool_call",
+      "payload": {
+        "call_id": "mock_search_poi_65971",
+        "tool": "search_poi",
+        "args": {
+          "keyword": "禾木村",
+          "city": null
+        },
+        "summary": "正在搜索「禾木村」…",
+        "verbose": "{\"keyword\": \"禾木村\", \"city\": null}"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "0138d7b11cca499b85eb179508e09e8a",
+      "created_at": "2026-11-01T17:11:05.972095+00:00"
+    },
+    {
+      "seq": 25,
+      "type": "tool_result",
+      "payload": {
+        "call_id": "mock_search_poi_65971",
+        "tool": "search_poi",
+        "ok": true,
+        "summary": "搜索「禾木村」· 2 条结果",
+        "data": {
+          "source": "mock",
+          "results": [
+            {
+              "name": "禾木村",
+              "amap_poi_id": "B0FFHP88W3",
+              "lng": 87.4167,
+              "lat": 48.8306,
+              "city": "布尔津",
+              "address": "禾木哈纳斯蒙古族乡",
+              "category": "景点",
+              "rating": 4.8,
+              "source_ref": "poi:006edc395310"
+            },
+            {
+              "name": "禾木山庄",
+              "amap_poi_id": "B0FFHP88W4",
+              "lng": 87.4132,
+              "lat": 48.8291,
+              "city": "布尔津",
+              "address": "禾木村",
+              "category": "酒店",
+              "rating": 4.4,
+              "source_ref": "poi:17f8f24587dc"
+            }
+          ]
+        },
+        "error": null,
+        "duration_ms": 0
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "0138d7b11cca499b85eb179508e09e8a",
+      "created_at": "2026-11-01T17:11:05.973200+00:00"
+    },
+    {
+      "seq": 26,
+      "type": "tool_call",
+      "payload": {
+        "call_id": "mock_recall_research_65973",
+        "tool": "recall_research",
+        "args": {
+          "day_index": 3,
+          "places": [
+            "禾木"
+          ]
+        },
+        "summary": "正在检索知识库（Day 3）…",
+        "verbose": "{\"day_index\": 3, \"places\": [\"禾木\"]}"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "0138d7b11cca499b85eb179508e09e8a",
+      "created_at": "2026-11-01T17:11:05.973586+00:00"
+    },
+    {
+      "seq": 27,
+      "type": "tool_result",
+      "payload": {
+        "call_id": "mock_recall_research_65973",
+        "tool": "recall_research",
+        "ok": true,
+        "summary": "知识库命中 2 块素材",
+        "data": {
+          "source": "knowledge_base",
+          "count": 2,
+          "results": [
+            {
+              "source_ref": "find_d-route#c1",
+              "parent_ref": "find_d-route",
+              "kind": "finding",
+              "title": "3 天北疆路线：禾木日出与五彩滩光线",
+              "quote": null,
+              "text": "禾木观景台日出 7 点前要到，旺季 6:30 就有人占机位。",
+              "claim": "禾木观景台日出 7 点前要到，旺季 6:30 就有人占机位。",
+              "tags": {
+                "places": [
+                  "禾木",
+                  "布尔津五彩滩"
+                ],
+                "days": [
+                  3
+                ],
+                "topics": [
+                  "玩法"
+                ]
+              },
+              "status": "clue",
+              "confidence": "high",
+              "url": null
+            },
+            {
+              "source_ref": "find_d-route#c2",
+              "parent_ref": "find_d-route",
+              "kind": "finding",
+              "title": "3 天北疆路线：禾木日出与五彩滩光线",
+              "quote": null,
+              "text": "五彩滩上午顺光最好看，下午逆光；从可可托海过去约 3.5 小时。",
+              "claim": "五彩滩上午顺光最好看，下午逆光；从可可托海过去约 3.5 小时。",
+              "tags": {
+                "places": [
+                  "禾木",
+                  "布尔津五彩滩"
+                ],
+                "days": [
+                  3
+                ],
+                "topics": [
+                  "玩法"
+                ]
+              },
+              "status": "clue",
+              "confidence": "medium",
+              "url": null
+            }
+          ]
+        },
+        "error": null,
+        "duration_ms": 0
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "0138d7b11cca499b85eb179508e09e8a",
+      "created_at": "2026-11-01T17:11:05.974306+00:00"
+    },
+    {
+      "seq": 28,
+      "type": "plan_patch",
+      "payload": {
+        "version": 1,
+        "ops": [
+          {
+            "op": "draft_itinerary"
+          }
+        ],
+        "trip": {
+          "trip_id": "xj-progressive-demo",
+          "title": "北疆 3 日小环线 · 五一自驾",
+          "version": 1,
+          "constraints": {
+            "origin": "上海",
+            "destination": "新疆",
+            "date_range": {
+              "start": "2026-05-01",
+              "end": "2026-05-03",
+              "note": null
+            },
+            "travelers": 2,
+            "budget": {
+              "total": 12000.0,
+              "level": "mid",
+              "per_person_est": null
+            },
+            "transport_mode": "self_drive",
+            "vehicle": null,
+            "pace": "relaxed",
+            "diet": [],
+            "must_go": [
+              {
+                "name": "独库公路",
+                "amap_poi_id": null,
+                "lng": null,
+                "lat": null,
+                "city": null,
+                "source_ref": null,
+                "season_closure": {
+                  "open_from": "06-01",
+                  "open_to": "10-15",
+                  "note": "往年 6 月上旬才通车，五一大概率仍在管制",
+                  "source_ref": null
+                }
+              }
+            ],
+            "must_avoid": [],
+            "assumptions": [
+              "按 2 人、中等预算估算",
+              "5.1–5.3 三天，乌市取还车"
+            ]
+          },
+          "days": [
+            {
+              "day_index": 1,
+              "date": "2026-05-01",
+              "theme": "上海→乌鲁木齐 · 天山天池",
+              "rhythm": {
+                "wake": "09:00:00",
+                "sleep": "23:00:00"
+              },
+              "stops": [
+                {
+                  "stop_id": "s_d6b74f8c",
+                  "seq": 1,
+                  "poi": {
+                    "name": "天山天池",
+                    "amap_poi_id": "B0FFH2N3C1",
+                    "lng": 88.1247,
+                    "lat": 43.8842,
+                    "city": "昌吉",
+                    "address": null,
+                    "source_ref": "poi:de99ed945844"
+                  },
+                  "activities": [],
+                  "opening_hours": null
+                }
+              ],
+              "status": "skeleton",
+              "confirm_memo": null,
+              "overnight": "乌鲁木齐"
+            },
+            {
+              "day_index": 2,
+              "date": "2026-05-02",
+              "theme": "乌市→可可托海 · 额尔齐斯大峡谷",
+              "rhythm": {
+                "wake": "09:00:00",
+                "sleep": "23:00:00"
+              },
+              "stops": [
+                {
+                  "stop_id": "s_78ea9be3",
+                  "seq": 1,
+                  "poi": {
+                    "name": "可可托海景区",
+                    "amap_poi_id": "B0FFHR22K1",
+                    "lng": 89.7204,
+                    "lat": 47.1912,
+                    "city": "富蕴",
+                    "address": null,
+                    "source_ref": "poi:58fac39c9dde"
+                  },
+                  "activities": [],
+                  "opening_hours": null
+                }
+              ],
+              "status": "skeleton",
+              "confirm_memo": null,
+              "overnight": "可可托海"
+            },
+            {
+              "day_index": 3,
+              "date": "2026-05-03",
+              "theme": "可可托海→禾木 · 长途日",
+              "rhythm": {
+                "wake": "09:00:00",
+                "sleep": "23:00:00"
+              },
+              "stops": [
+                {
+                  "stop_id": "s_4cef1dc2",
+                  "seq": 1,
+                  "poi": {
+                    "name": "布尔津五彩滩",
+                    "amap_poi_id": "B0FFHB22K1",
+                    "lng": 86.8744,
+                    "lat": 47.8045,
+                    "city": "布尔津",
+                    "address": null,
+                    "source_ref": "poi:f0b93b23e73a"
+                  },
+                  "activities": [],
+                  "opening_hours": null
+                }
+              ],
+              "status": "skeleton",
+              "confirm_memo": null,
+              "overnight": "禾木"
+            }
+          ],
+          "revision_log": [
+            {
+              "version": 1,
+              "turn_seq": 3,
+              "summary": "生成 3 天骨架：乌市—可可托海—禾木",
+              "user_request": "选 A",
+              "op_count": 3,
+              "changed_stop_ids": [
+                "*"
+              ],
+              "changed_activity_ids": [
+                "*"
+              ],
+              "created_at": "2026-11-01T17:11:05.974862+00:00"
+            }
+          ],
+          "created_at": "2026-11-01T17:11:05.974759+00:00",
+          "updated_at": "2026-11-01T17:11:05.974761+00:00",
+          "status": "planning",
+          "skeleton_confirmed": false,
+          "decision_log": [],
+          "plan_flow": "progressive"
+        },
+        "derived": {
+          "days": [
+            {
+              "day_index": 1,
+              "window": {
+                "first_start": null,
+                "last_end": null,
+                "total_hours": 0.0,
+                "transit_hours": 0.0
+              },
+              "load_hours": 0.0,
+              "conflicts": []
+            },
+            {
+              "day_index": 2,
+              "window": {
+                "first_start": null,
+                "last_end": null,
+                "total_hours": 0.0,
+                "transit_hours": 0.0
+              },
+              "load_hours": 0.0,
+              "conflicts": []
+            },
+            {
+              "day_index": 3,
+              "window": {
+                "first_start": null,
+                "last_end": null,
+                "total_hours": 0.0,
+                "transit_hours": 0.0
+              },
+              "load_hours": 0.0,
+              "conflicts": []
+            }
+          ],
+          "booking_timeline": [],
+          "budget_summary": {
+            "tickets_total": 0.0,
+            "hotels_total": 0.0,
+            "food_est_total": 0.0,
+            "transit_est_total": 0.0,
+            "grand_total": 0.0,
+            "per_person": 0.0,
+            "budget_total": 12000.0,
+            "over_budget_by": 0.0,
+            "lodging_included": false
+          },
+          "conflicts": [
+            {
+              "id": "season_closed_06-01_独库公路_de6276",
+              "type": "season_closed",
+              "severity": "error",
+              "day_index": null,
+              "stop_id": null,
+              "activity_id": null,
+              "message": "必去点「独库公路」季节性开放：06-01–10-15，本次行程日期 2026-05-01 无法通行。（往年 6 月上旬才通车，五一大概率仍在管制）",
+              "suggested_fix": "三选一：改期到开放窗口内；用替代方案并把它从必去清单移除；或保留为「下次再来」。请在对话中做出选择。",
+              "ask_user": {
+                "ask_id": "season_beaea0",
+                "intro": "独库公路在本次日期内未开放，怎么处理？",
+                "purpose": "other",
+                "questions": [
+                  {
+                    "question": "独库公路 季节性未开放，你想怎么处理？",
+                    "multi": false,
+                    "options": [
+                      {
+                        "id": "keep",
+                        "label": "保持现方案",
+                        "note_hint": "把它移到「下次再来」"
+                      },
+                      {
+                        "id": "june",
+                        "label": "改到 6 月出行",
+                        "note_hint": "例如 6.6–6.13，需重查机票"
+                      },
+                      {
+                        "id": "replace",
+                        "label": "换成其他目的地",
+                        "note_hint": "例如赛里木湖加一天"
+                      }
+                    ],
+                    "note_hint": "补充说明",
+                    "input": "chips"
+                  }
+                ],
+                "allow_note": true,
+                "allow_skip": true
+              }
+            }
+          ],
+          "per_day_status": {
+            "1": "skeleton",
+            "2": "skeleton",
+            "3": "skeleton"
+          },
+          "ok": false,
+          "today": "2026-04-26"
+        },
+        "changed": {
+          "day_indexes": [
+            1,
+            2,
+            3
+          ],
+          "stop_ids": [
+            "*"
+          ],
+          "activity_ids": [
+            "*"
+          ]
+        },
+        "diff": [],
+        "reason": "骨架",
+        "route_legs": []
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "0138d7b11cca499b85eb179508e09e8a",
+      "created_at": "2026-11-01T17:11:05.976066+00:00"
+    },
+    {
+      "seq": 29,
+      "type": "message",
+      "payload": {
+        "role": "assistant",
+        "text": "骨架排好了：\n\nDay 1  上海→乌鲁木齐 · 天山天池（1 个锚点）\nDay 2  乌市→可可托海 · 额尔齐斯大峡谷（1 个锚点）\nDay 3  可可托海→禾木 · 长途日（1 个锚点）",
+        "at": "01:11",
+        "model": "Mock · Trace Planner"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "0138d7b11cca499b85eb179508e09e8a",
+      "created_at": "2026-11-01T17:11:05.976527+00:00"
+    },
+    {
+      "seq": 30,
+      "type": "ask_user",
+      "payload": {
+        "ask_id": "ask_skeleton_mock",
+        "intro": "这样分行可以吗？确认后我们从 Day 1 开始逐天细化。",
+        "purpose": "skeleton",
+        "questions": [
+          {
+            "question": "骨架分天",
+            "multi": false,
+            "options": [
+              {
+                "id": "ok",
+                "label": "可以，开始细化",
+                "note_hint": null
+              },
+              {
+                "id": "adjust",
+                "label": "调整分天",
+                "note_hint": "说明想怎么调，例如 Day 2 换住宿地"
+              }
+            ],
+            "note_hint": "Day 1  上海→乌鲁木齐 · 天山天池 · 天山天池\nDay 2  乌市→可可托海 · 额尔齐斯大峡谷 · 可可托海景区\nDay 3  可可托海→禾木 · 长途日 · 布尔津五彩滩",
+            "input": "chips"
+          }
+        ],
+        "allow_note": true,
+        "allow_skip": true
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "0138d7b11cca499b85eb179508e09e8a",
+      "created_at": "2026-11-01T17:11:05.977001+00:00"
+    },
+    {
+      "seq": 31,
+      "type": "message",
+      "payload": {
+        "role": "user",
+        "text": "可以，开始细化",
+        "at": "01:11",
+        "context_tags": [],
+        "hidden": true,
+        "answer_to": "ask_skeleton_mock",
+        "answers": [
+          {
+            "question_index": 0,
+            "option_ids": [
+              "ok"
+            ],
+            "note": "",
+            "free_text": null,
+            "value": null
+          }
+        ]
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "56dfc74cd226461dae974284ace5e682",
+      "created_at": "2026-11-01T17:11:05.978067+00:00"
+    },
+    {
+      "seq": 32,
+      "type": "system_message",
+      "payload": {
+        "role": "system",
+        "origin": "system",
+        "text": "骨架已确认 ✓ 从 Day 1 开始逐天细化（确定一天再下一天）",
+        "at": "01:11",
+        "created_at": "2026-11-01T17:11:05.978641+00:00",
+        "kind": "skeleton_confirmed"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "b78e4f76adb24fe1b365e7eabc7e5294",
+      "created_at": "2026-11-01T17:11:05.978915+00:00"
+    },
+    {
+      "seq": 33,
+      "type": "thinking",
+      "payload": {
+        "text": "开始填充 Day 1：先检索知识库，再核实坐标与车程。",
+        "done": true
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "56dfc74cd226461dae974284ace5e682",
+      "created_at": "2026-11-01T17:11:05.979683+00:00"
+    },
+    {
+      "seq": 34,
+      "type": "tool_call",
+      "payload": {
+        "call_id": "mock_recall_research_65979",
+        "tool": "recall_research",
+        "args": {
+          "day_index": 1,
+          "limit": 5
+        },
+        "summary": "正在检索知识库（Day 1）…",
+        "verbose": "{\"day_index\": 1, \"limit\": 5}"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "56dfc74cd226461dae974284ace5e682",
+      "created_at": "2026-11-01T17:11:05.979964+00:00"
+    },
+    {
+      "seq": 35,
+      "type": "tool_result",
+      "payload": {
+        "call_id": "mock_recall_research_65979",
+        "tool": "recall_research",
+        "ok": true,
+        "summary": "知识库命中 2 块素材",
+        "data": {
+          "source": "knowledge_base",
+          "count": 2,
+          "results": [
+            {
+              "source_ref": "find_d-route#c1",
+              "parent_ref": "find_d-route",
+              "kind": "finding",
+              "title": "3 天北疆路线：禾木日出与五彩滩光线",
+              "quote": null,
+              "text": "禾木观景台日出 7 点前要到，旺季 6:30 就有人占机位。",
+              "claim": "禾木观景台日出 7 点前要到，旺季 6:30 就有人占机位。",
+              "tags": {
+                "places": [
+                  "禾木",
+                  "布尔津五彩滩"
+                ],
+                "days": [
+                  3
+                ],
+                "topics": [
+                  "玩法"
+                ]
+              },
+              "status": "clue",
+              "confidence": "high",
+              "url": null
+            },
+            {
+              "source_ref": "find_d-route#c2",
+              "parent_ref": "find_d-route",
+              "kind": "finding",
+              "title": "3 天北疆路线：禾木日出与五彩滩光线",
+              "quote": null,
+              "text": "五彩滩上午顺光最好看，下午逆光；从可可托海过去约 3.5 小时。",
+              "claim": "五彩滩上午顺光最好看，下午逆光；从可可托海过去约 3.5 小时。",
+              "tags": {
+                "places": [
+                  "禾木",
+                  "布尔津五彩滩"
+                ],
+                "days": [
+                  3
+                ],
+                "topics": [
+                  "玩法"
+                ]
+              },
+              "status": "clue",
+              "confidence": "medium",
+              "url": null
+            }
+          ]
+        },
+        "error": null,
+        "duration_ms": 0
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "56dfc74cd226461dae974284ace5e682",
+      "created_at": "2026-11-01T17:11:05.980569+00:00"
+    },
+    {
+      "seq": 36,
+      "type": "tool_call",
+      "payload": {
+        "call_id": "mock_search_poi_65980",
+        "tool": "search_poi",
+        "args": {
+          "keyword": "天山天池"
+        },
+        "summary": "正在搜索「天山天池」…",
+        "verbose": "{\"keyword\": \"天山天池\"}"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "56dfc74cd226461dae974284ace5e682",
+      "created_at": "2026-11-01T17:11:05.980882+00:00"
+    },
+    {
+      "seq": 37,
+      "type": "tool_result",
+      "payload": {
+        "call_id": "mock_search_poi_65980",
+        "tool": "search_poi",
+        "ok": true,
+        "summary": "搜索「天山天池」· 2 条结果",
+        "data": {
+          "source": "mock",
+          "results": [
+            {
+              "name": "天山天池",
+              "amap_poi_id": "B0FFH2N3C1",
+              "lng": 88.1247,
+              "lat": 43.8842,
+              "city": "昌吉",
+              "address": "阜康市准噶尔路",
+              "category": "景点",
+              "rating": 4.7,
+              "source_ref": "poi:de99ed945844"
+            },
+            {
+              "name": "乌鲁木齐天山大厦",
+              "amap_poi_id": "B0FFG1K9A4",
+              "lng": 87.6038,
+              "lat": 43.8002,
+              "city": "乌鲁木齐",
+              "address": "天山区新华北路",
+              "category": "酒店",
+              "rating": 4.5,
+              "source_ref": "poi:e0ea2819a784"
+            }
+          ]
+        },
+        "error": null,
+        "duration_ms": 0
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "56dfc74cd226461dae974284ace5e682",
+      "created_at": "2026-11-01T17:11:05.981577+00:00"
+    },
+    {
+      "seq": 38,
+      "type": "tool_call",
+      "payload": {
+        "call_id": "mock_search_poi_65981",
+        "tool": "search_poi",
+        "args": {
+          "keyword": "新疆国际大巴扎"
+        },
+        "summary": "正在搜索「新疆国际大巴扎」…",
+        "verbose": "{\"keyword\": \"新疆国际大巴扎\"}"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "56dfc74cd226461dae974284ace5e682",
+      "created_at": "2026-11-01T17:11:05.981940+00:00"
+    },
+    {
+      "seq": 39,
+      "type": "tool_result",
+      "payload": {
+        "call_id": "mock_search_poi_65981",
+        "tool": "search_poi",
+        "ok": true,
+        "summary": "搜索「新疆国际大巴扎」· 1 条结果",
+        "data": {
+          "source": "mock",
+          "results": [
+            {
+              "name": "新疆国际大巴扎",
+              "amap_poi_id": "B0FFG1K9A0",
+              "lng": 87.6165,
+              "lat": 43.7915,
+              "city": "乌鲁木齐",
+              "address": "天山区解放南路8号",
+              "category": "景点",
+              "rating": 4.6,
+              "source_ref": "poi:66b08258f2fb"
+            }
+          ]
+        },
+        "error": null,
+        "duration_ms": 0
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "56dfc74cd226461dae974284ace5e682",
+      "created_at": "2026-11-01T17:11:05.982622+00:00"
+    },
+    {
+      "seq": 40,
+      "type": "tool_call",
+      "payload": {
+        "call_id": "mock_plan_route_65982",
+        "tool": "plan_route",
+        "args": {
+          "from": "乌鲁木齐",
+          "to": "天山天池",
+          "mode": "drive"
+        },
+        "summary": "正在计算 乌鲁木齐 → 天山天池 路程…",
+        "verbose": "{\"from\": \"乌鲁木齐\", \"to\": \"天山天池\", \"mode\": \"drive\"}"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "56dfc74cd226461dae974284ace5e682",
+      "created_at": "2026-11-01T17:11:05.982923+00:00"
+    },
+    {
+      "seq": 41,
+      "type": "tool_result",
+      "payload": {
+        "call_id": "mock_plan_route_65982",
+        "tool": "plan_route",
+        "ok": true,
+        "summary": "路径规划 · 129 分钟 / 68.9 公里（驾车）",
+        "data": {
+          "source": "mock",
+          "from_poi": "乌鲁木齐",
+          "to_poi": "天山天池",
+          "mode": "drive",
+          "distance_km": 68.9,
+          "minutes": 129,
+          "road_refs": [
+            "G217"
+          ],
+          "tolls": null,
+          "toll_distance_km": null,
+          "has_toll_road": null,
+          "source_ref": "route:870adcf4a6bd",
+          "polyline": null
+        },
+        "error": null,
+        "duration_ms": 0
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "56dfc74cd226461dae974284ace5e682",
+      "created_at": "2026-11-01T17:11:05.983538+00:00"
+    },
+    {
+      "seq": 42,
+      "type": "plan_patch",
+      "payload": {
+        "version": 2,
+        "ops": [
+          {
+            "op": "remove_stop",
+            "stop_id": "s_d6b74f8c"
+          },
+          {
+            "op": "set_day_rhythm",
+            "day_index": 1,
+            "rhythm": {
+              "wake": "09:00",
+              "sleep": "22:00"
+            }
+          },
+          {
+            "op": "insert_stop",
+            "day_index": 1,
+            "at_seq": 1,
+            "stop": {
+              "poi": {
+                "name": "天山天池",
+                "lng": 88.1247,
+                "lat": 43.8842,
+                "amap_poi_id": "B0FFH2N3C1",
+                "city": "昌吉",
+                "source_ref": "poi:de99ed945844"
+              },
+              "activities": [
+                {
+                  "type": "visit",
+                  "title": "天山天池 · 半日环湖",
+                  "time_window": {
+                    "start": "09:00",
+                    "end": "12:30"
+                  },
+                  "note": "上午光线好，下午逆光"
+                }
+              ]
+            }
+          },
+          {
+            "op": "insert_stop",
+            "day_index": 1,
+            "at_seq": 2,
+            "stop": {
+              "poi": {
+                "name": "新疆国际大巴扎",
+                "lng": 87.6165,
+                "lat": 43.7915,
+                "amap_poi_id": "B0FFG1K9A0",
+                "city": "乌鲁木齐",
+                "source_ref": "poi:66b08258f2fb"
+              },
+              "activities": [
+                {
+                  "type": "meal",
+                  "title": "午餐 · 自行安排",
+                  "time_window": {
+                    "start": "13:30",
+                    "end": "14:30"
+                  }
+                },
+                {
+                  "type": "visit",
+                  "title": "新疆国际大巴扎 · 老城闲逛",
+                  "time_window": {
+                    "start": "15:00",
+                    "end": "17:30"
+                  }
+                },
+                {
+                  "type": "meal",
+                  "title": "晚餐 · 自行安排",
+                  "time_window": {
+                    "start": "18:00",
+                    "end": "19:00"
+                  }
+                },
+                {
+                  "type": "stay",
+                  "title": "住宿 · 乌鲁木齐（自行安排）",
+                  "time_window": {
+                    "start": "20:00",
+                    "end": "21:00"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "trip": {
+          "trip_id": "xj-progressive-demo",
+          "title": "北疆 3 日小环线 · 五一自驾",
+          "version": 2,
+          "constraints": {
+            "origin": "上海",
+            "destination": "新疆",
+            "date_range": {
+              "start": "2026-05-01",
+              "end": "2026-05-03",
+              "note": null
+            },
+            "travelers": 2,
+            "budget": {
+              "total": 12000.0,
+              "level": "mid",
+              "per_person_est": null
+            },
+            "transport_mode": "self_drive",
+            "vehicle": null,
+            "pace": "relaxed",
+            "diet": [],
+            "must_go": [
+              {
+                "name": "独库公路",
+                "amap_poi_id": null,
+                "lng": null,
+                "lat": null,
+                "city": null,
+                "source_ref": null,
+                "season_closure": {
+                  "open_from": "06-01",
+                  "open_to": "10-15",
+                  "note": "往年 6 月上旬才通车，五一大概率仍在管制",
+                  "source_ref": null
+                }
+              }
+            ],
+            "must_avoid": [],
+            "assumptions": [
+              "按 2 人、中等预算估算",
+              "5.1–5.3 三天，乌市取还车"
+            ]
+          },
+          "days": [
+            {
+              "day_index": 1,
+              "date": "2026-05-01",
+              "theme": "上海→乌鲁木齐 · 天山天池",
+              "rhythm": {
+                "wake": "09:00:00",
+                "sleep": "22:00:00"
+              },
+              "stops": [
+                {
+                  "stop_id": "s_715640cb",
+                  "seq": 1,
+                  "poi": {
+                    "name": "天山天池",
+                    "amap_poi_id": "B0FFH2N3C1",
+                    "lng": 88.1247,
+                    "lat": 43.8842,
+                    "city": "昌吉",
+                    "address": null,
+                    "source_ref": "poi:de99ed945844"
+                  },
+                  "activities": [
+                    {
+                      "activity_id": "a_18f478d8",
+                      "seq": 1,
+                      "type": "visit",
+                      "title": "天山天池 · 半日环湖",
+                      "time_window": {
+                        "start": "09:00:00",
+                        "end": "12:30:00"
+                      },
+                      "note": "上午光线好，下午逆光",
+                      "tips": [],
+                      "transit_from_prev": null,
+                      "transit_detail": null,
+                      "ticket": null,
+                      "source_refs": []
+                    }
+                  ],
+                  "opening_hours": null
+                },
+                {
+                  "stop_id": "s_731cc124",
+                  "seq": 2,
+                  "poi": {
+                    "name": "新疆国际大巴扎",
+                    "amap_poi_id": "B0FFG1K9A0",
+                    "lng": 87.6165,
+                    "lat": 43.7915,
+                    "city": "乌鲁木齐",
+                    "address": null,
+                    "source_ref": "poi:66b08258f2fb"
+                  },
+                  "activities": [
+                    {
+                      "activity_id": "a_4c81c503",
+                      "seq": 2,
+                      "type": "meal",
+                      "title": "午餐 · 自行安排",
+                      "time_window": {
+                        "start": "13:30:00",
+                        "end": "14:30:00"
+                      },
+                      "note": null,
+                      "tips": [],
+                      "transit_from_prev": null,
+                      "transit_detail": null,
+                      "ticket": null,
+                      "source_refs": []
+                    },
+                    {
+                      "activity_id": "a_359956a1",
+                      "seq": 1,
+                      "type": "visit",
+                      "title": "新疆国际大巴扎 · 老城闲逛",
+                      "time_window": {
+                        "start": "15:00:00",
+                        "end": "17:30:00"
+                      },
+                      "note": null,
+                      "tips": [],
+                      "transit_from_prev": null,
+                      "transit_detail": null,
+                      "ticket": null,
+                      "source_refs": []
+                    },
+                    {
+                      "activity_id": "a_aedff3c9",
+                      "seq": 4,
+                      "type": "meal",
+                      "title": "晚餐 · 自行安排",
+                      "time_window": {
+                        "start": "18:00:00",
+                        "end": "19:00:00"
+                      },
+                      "note": null,
+                      "tips": [],
+                      "transit_from_prev": null,
+                      "transit_detail": null,
+                      "ticket": null,
+                      "source_refs": []
+                    },
+                    {
+                      "activity_id": "a_8ef9b1ed",
+                      "seq": 3,
+                      "type": "stay",
+                      "title": "住宿 · 乌鲁木齐（自行安排）",
+                      "time_window": {
+                        "start": "20:00:00",
+                        "end": "21:00:00"
+                      },
+                      "note": null,
+                      "tips": [],
+                      "transit_from_prev": null,
+                      "transit_detail": null,
+                      "ticket": null,
+                      "source_refs": []
+                    }
+                  ],
+                  "opening_hours": null
+                }
+              ],
+              "status": "proposed",
+              "confirm_memo": "Day 1 · 天池放上午（光线+人少），大巴扎留傍晚；拒绝了「天池+南山」的双景点方案（太赶）",
+              "overnight": "乌鲁木齐"
+            },
+            {
+              "day_index": 2,
+              "date": "2026-05-02",
+              "theme": "乌市→可可托海 · 额尔齐斯大峡谷",
+              "rhythm": {
+                "wake": "09:00:00",
+                "sleep": "23:00:00"
+              },
+              "stops": [
+                {
+                  "stop_id": "s_78ea9be3",
+                  "seq": 1,
+                  "poi": {
+                    "name": "可可托海景区",
+                    "amap_poi_id": "B0FFHR22K1",
+                    "lng": 89.7204,
+                    "lat": 47.1912,
+                    "city": "富蕴",
+                    "address": null,
+                    "source_ref": "poi:58fac39c9dde"
+                  },
+                  "activities": [],
+                  "opening_hours": null
+                }
+              ],
+              "status": "skeleton",
+              "confirm_memo": null,
+              "overnight": "可可托海"
+            },
+            {
+              "day_index": 3,
+              "date": "2026-05-03",
+              "theme": "可可托海→禾木 · 长途日",
+              "rhythm": {
+                "wake": "09:00:00",
+                "sleep": "23:00:00"
+              },
+              "stops": [
+                {
+                  "stop_id": "s_4cef1dc2",
+                  "seq": 1,
+                  "poi": {
+                    "name": "布尔津五彩滩",
+                    "amap_poi_id": "B0FFHB22K1",
+                    "lng": 86.8744,
+                    "lat": 47.8045,
+                    "city": "布尔津",
+                    "address": null,
+                    "source_ref": "poi:f0b93b23e73a"
+                  },
+                  "activities": [],
+                  "opening_hours": null
+                }
+              ],
+              "status": "skeleton",
+              "confirm_memo": null,
+              "overnight": "禾木"
+            }
+          ],
+          "revision_log": [
+            {
+              "version": 1,
+              "turn_seq": 3,
+              "summary": "生成 3 天骨架：乌市—可可托海—禾木",
+              "user_request": "选 A",
+              "op_count": 3,
+              "changed_stop_ids": [
+                "*"
+              ],
+              "changed_activity_ids": [
+                "*"
+              ],
+              "created_at": "2026-11-01T17:11:05.974862+00:00"
+            },
+            {
+              "version": 2,
+              "turn_seq": 4,
+              "summary": "填充 Day 1：上海→乌鲁木齐 · 天山天池",
+              "user_request": null,
+              "op_count": 4,
+              "changed_stop_ids": [
+                "s_715640cb",
+                "s_731cc124",
+                "s_d6b74f8c"
+              ],
+              "changed_activity_ids": [
+                "a_18f478d8",
+                "a_359956a1",
+                "a_4c81c503",
+                "a_8ef9b1ed",
+                "a_aedff3c9"
+              ],
+              "created_at": "2026-11-01T17:11:05.983998+00:00"
+            }
+          ],
+          "created_at": "2026-11-01T17:11:05.974759+00:00",
+          "updated_at": "2026-11-01T17:11:05.983983+00:00",
+          "status": "planning",
+          "skeleton_confirmed": true,
+          "decision_log": [],
+          "plan_flow": "progressive"
+        },
+        "derived": {
+          "days": [
+            {
+              "day_index": 1,
+              "window": {
+                "first_start": "09:00:00",
+                "last_end": "21:00:00",
+                "total_hours": 12.0,
+                "transit_hours": 0.0
+              },
+              "load_hours": 9.0,
+              "conflicts": []
+            },
+            {
+              "day_index": 2,
+              "window": {
+                "first_start": null,
+                "last_end": null,
+                "total_hours": 0.0,
+                "transit_hours": 0.0
+              },
+              "load_hours": 0.0,
+              "conflicts": []
+            },
+            {
+              "day_index": 3,
+              "window": {
+                "first_start": null,
+                "last_end": null,
+                "total_hours": 0.0,
+                "transit_hours": 0.0
+              },
+              "load_hours": 0.0,
+              "conflicts": []
+            }
+          ],
+          "booking_timeline": [],
+          "budget_summary": {
+            "tickets_total": 0.0,
+            "hotels_total": 0.0,
+            "food_est_total": 280.0,
+            "transit_est_total": 80.0,
+            "grand_total": 360.0,
+            "per_person": 180.0,
+            "budget_total": 12000.0,
+            "over_budget_by": 0.0,
+            "lodging_included": false
+          },
+          "conflicts": [
+            {
+              "id": "season_closed_06-01_独库公路_de6276",
+              "type": "season_closed",
+              "severity": "error",
+              "day_index": null,
+              "stop_id": null,
+              "activity_id": null,
+              "message": "必去点「独库公路」季节性开放：06-01–10-15，本次行程日期 2026-05-01 无法通行。（往年 6 月上旬才通车，五一大概率仍在管制）",
+              "suggested_fix": "三选一：改期到开放窗口内；用替代方案并把它从必去清单移除；或保留为「下次再来」。请在对话中做出选择。",
+              "ask_user": {
+                "ask_id": "season_beaea0",
+                "intro": "独库公路在本次日期内未开放，怎么处理？",
+                "purpose": "other",
+                "questions": [
+                  {
+                    "question": "独库公路 季节性未开放，你想怎么处理？",
+                    "multi": false,
+                    "options": [
+                      {
+                        "id": "keep",
+                        "label": "保持现方案",
+                        "note_hint": "把它移到「下次再来」"
+                      },
+                      {
+                        "id": "june",
+                        "label": "改到 6 月出行",
+                        "note_hint": "例如 6.6–6.13，需重查机票"
+                      },
+                      {
+                        "id": "replace",
+                        "label": "换成其他目的地",
+                        "note_hint": "例如赛里木湖加一天"
+                      }
+                    ],
+                    "note_hint": "补充说明",
+                    "input": "chips"
+                  }
+                ],
+                "allow_note": true,
+                "allow_skip": true
+              }
+            }
+          ],
+          "per_day_status": {
+            "1": "proposed",
+            "2": "skeleton",
+            "3": "skeleton"
+          },
+          "ok": false,
+          "today": "2026-04-26"
+        },
+        "changed": {
+          "day_indexes": [
+            1
+          ],
+          "stop_ids": [
+            "s_715640cb",
+            "s_731cc124",
+            "s_d6b74f8c"
+          ],
+          "activity_ids": [
+            "a_18f478d8",
+            "a_359956a1",
+            "a_4c81c503",
+            "a_8ef9b1ed",
+            "a_aedff3c9"
+          ],
+          "downgraded_days": []
+        },
+        "diff": [
+          {
+            "op": "add",
+            "activity_id": "a_18f478d8",
+            "stop_id": null,
+            "day_index": 1,
+            "title": "天山天池 · 半日环湖",
+            "field": "activity",
+            "after": "09:00:00–12:30:00"
+          },
+          {
+            "op": "add",
+            "activity_id": "a_4c81c503",
+            "stop_id": null,
+            "day_index": 1,
+            "title": "午餐 · 自行安排",
+            "field": "activity",
+            "after": "13:30:00–14:30:00"
+          },
+          {
+            "op": "add",
+            "activity_id": "a_359956a1",
+            "stop_id": null,
+            "day_index": 1,
+            "title": "新疆国际大巴扎 · 老城闲逛",
+            "field": "activity",
+            "after": "15:00:00–17:30:00"
+          },
+          {
+            "op": "add",
+            "activity_id": "a_aedff3c9",
+            "stop_id": null,
+            "day_index": 1,
+            "title": "晚餐 · 自行安排",
+            "field": "activity",
+            "after": "18:00:00–19:00:00"
+          },
+          {
+            "op": "add",
+            "activity_id": "a_8ef9b1ed",
+            "stop_id": null,
+            "day_index": 1,
+            "title": "住宿 · 乌鲁木齐（自行安排）",
+            "field": "activity",
+            "after": "20:00:00–21:00:00"
+          },
+          {
+            "op": "add",
+            "stop_id": "s_715640cb",
+            "title": "天山天池",
+            "field": "stop"
+          },
+          {
+            "op": "add",
+            "stop_id": "s_731cc124",
+            "title": "新疆国际大巴扎",
+            "field": "stop"
+          },
+          {
+            "op": "del",
+            "stop_id": "s_d6b74f8c",
+            "title": "天山天池",
+            "field": "stop"
+          },
+          {
+            "op": "mod",
+            "day_index": 1,
+            "field": "rhythm",
+            "title": "Day 1 作息",
+            "before": "09:00–23:00",
+            "after": "09:00–22:00",
+            "label": "09:00 → 09:00"
+          }
+        ],
+        "reason": "Day 1 草案",
+        "route_legs": [
+          {
+            "leg_id": "s_715640cb__s_731cc124",
+            "trip_id": "xj-progressive-demo",
+            "day_index": 1,
+            "from_stop_id": "s_715640cb",
+            "to_stop_id": "s_731cc124",
+            "from_name": "天山天池",
+            "to_name": "新疆国际大巴扎",
+            "mode": "drive",
+            "distance_m": null,
+            "duration_min": null,
+            "polyline": null,
+            "source": null,
+            "fetched_at": null,
+            "disclaimer": true
+          }
+        ]
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "56dfc74cd226461dae974284ace5e682",
+      "created_at": "2026-11-01T17:11:05.984722+00:00"
+    },
+    {
+      "seq": 43,
+      "type": "message",
+      "payload": {
+        "role": "assistant",
+        "text": "**Day 1 草案**（上海→乌鲁木齐）\n- 天山天池放上午：光线好、人少；替代方案是下午去，但逆光且回程堵。\n- 大巴扎留傍晚：离住处近，逛完直接吃饭。\n- 取舍：没有排南山牧场——一天两个郊县景点车程会多 2 小时。",
+        "at": "01:11",
+        "model": "Mock · Trace Planner"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "56dfc74cd226461dae974284ace5e682",
+      "created_at": "2026-11-01T17:11:05.985176+00:00"
+    },
+    {
+      "seq": 44,
+      "type": "message",
+      "payload": {
+        "role": "user",
+        "text": "继续规划 Day 2。先 recall_research 再出草案。",
+        "at": "01:11",
+        "context_tags": [],
+        "origin": "system"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "db7644017f01403da90996bd54907c38",
+      "created_at": "2026-11-01T17:11:05.987426+00:00"
+    },
+    {
+      "seq": 45,
+      "type": "thinking",
+      "payload": {
+        "text": "系统自动推进：开始填充 Day 2：先检索知识库，再核实坐标与车程。",
+        "done": true
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "db7644017f01403da90996bd54907c38",
+      "created_at": "2026-11-01T17:11:05.988104+00:00"
+    },
+    {
+      "seq": 46,
+      "type": "tool_call",
+      "payload": {
+        "call_id": "mock_recall_research_65988",
+        "tool": "recall_research",
+        "args": {
+          "day_index": 2,
+          "limit": 5
+        },
+        "summary": "正在检索知识库（Day 2）…",
+        "verbose": "{\"day_index\": 2, \"limit\": 5}"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "db7644017f01403da90996bd54907c38",
+      "created_at": "2026-11-01T17:11:05.988376+00:00"
+    },
+    {
+      "seq": 47,
+      "type": "tool_result",
+      "payload": {
+        "call_id": "mock_recall_research_65988",
+        "tool": "recall_research",
+        "ok": true,
+        "summary": "知识库命中 2 块素材",
+        "data": {
+          "source": "knowledge_base",
+          "count": 2,
+          "results": [
+            {
+              "source_ref": "find_d-route#c1",
+              "parent_ref": "find_d-route",
+              "kind": "finding",
+              "title": "3 天北疆路线：禾木日出与五彩滩光线",
+              "quote": null,
+              "text": "禾木观景台日出 7 点前要到，旺季 6:30 就有人占机位。",
+              "claim": "禾木观景台日出 7 点前要到，旺季 6:30 就有人占机位。",
+              "tags": {
+                "places": [
+                  "禾木",
+                  "布尔津五彩滩"
+                ],
+                "days": [
+                  3
+                ],
+                "topics": [
+                  "玩法"
+                ]
+              },
+              "status": "clue",
+              "confidence": "high",
+              "url": null
+            },
+            {
+              "source_ref": "find_d-route#c2",
+              "parent_ref": "find_d-route",
+              "kind": "finding",
+              "title": "3 天北疆路线：禾木日出与五彩滩光线",
+              "quote": null,
+              "text": "五彩滩上午顺光最好看，下午逆光；从可可托海过去约 3.5 小时。",
+              "claim": "五彩滩上午顺光最好看，下午逆光；从可可托海过去约 3.5 小时。",
+              "tags": {
+                "places": [
+                  "禾木",
+                  "布尔津五彩滩"
+                ],
+                "days": [
+                  3
+                ],
+                "topics": [
+                  "玩法"
+                ]
+              },
+              "status": "clue",
+              "confidence": "medium",
+              "url": null
+            }
+          ]
+        },
+        "error": null,
+        "duration_ms": 0
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "db7644017f01403da90996bd54907c38",
+      "created_at": "2026-11-01T17:11:05.989050+00:00"
+    },
+    {
+      "seq": 48,
+      "type": "tool_call",
+      "payload": {
+        "call_id": "mock_search_poi_65989",
+        "tool": "search_poi",
+        "args": {
+          "keyword": "可可托海景区"
+        },
+        "summary": "正在搜索「可可托海景区」…",
+        "verbose": "{\"keyword\": \"可可托海景区\"}"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "db7644017f01403da90996bd54907c38",
+      "created_at": "2026-11-01T17:11:05.989367+00:00"
+    },
+    {
+      "seq": 49,
+      "type": "tool_result",
+      "payload": {
+        "call_id": "mock_search_poi_65989",
+        "tool": "search_poi",
+        "ok": true,
+        "summary": "搜索「可可托海景区」· 2 条结果",
+        "data": {
+          "source": "mock",
+          "results": [
+            {
+              "name": "可可托海景区",
+              "amap_poi_id": "B0FFHR22K1",
+              "lng": 89.7204,
+              "lat": 47.1912,
+              "city": "富蕴",
+              "address": "可可托海镇",
+              "category": "景点",
+              "rating": 4.8,
+              "source_ref": "poi:58fac39c9dde"
+            },
+            {
+              "name": "可可托海镇宝石宾馆",
+              "amap_poi_id": "B0FFHR22K2",
+              "lng": 89.7031,
+              "lat": 47.2051,
+              "city": "富蕴",
+              "address": "可可托海镇",
+              "category": "酒店",
+              "rating": 4.3,
+              "source_ref": "poi:b706f81ed10a"
+            }
+          ]
+        },
+        "error": null,
+        "duration_ms": 0
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "db7644017f01403da90996bd54907c38",
+      "created_at": "2026-11-01T17:11:05.990138+00:00"
+    },
+    {
+      "seq": 50,
+      "type": "tool_call",
+      "payload": {
+        "call_id": "mock_search_poi_65990",
+        "tool": "search_poi",
+        "args": {
+          "keyword": "阿勒泰市克兰河"
+        },
+        "summary": "正在搜索「阿勒泰市克兰河」…",
+        "verbose": "{\"keyword\": \"阿勒泰市克兰河\"}"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "db7644017f01403da90996bd54907c38",
+      "created_at": "2026-11-01T17:11:05.990483+00:00"
+    },
+    {
+      "seq": 51,
+      "type": "tool_result",
+      "payload": {
+        "call_id": "mock_search_poi_65990",
+        "tool": "search_poi",
+        "ok": true,
+        "summary": "搜索「阿勒泰市克兰河」· 1 条结果",
+        "data": {
+          "source": "mock",
+          "results": [
+            {
+              "name": "阿勒泰市克兰河",
+              "amap_poi_id": "B0FFHA11K1",
+              "lng": 88.1396,
+              "lat": 47.8452,
+              "city": "阿勒泰",
+              "address": "阿勒泰市",
+              "category": "景点",
+              "rating": 4.4,
+              "source_ref": "poi:f60b760658fb"
+            }
+          ]
+        },
+        "error": null,
+        "duration_ms": 0
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "db7644017f01403da90996bd54907c38",
+      "created_at": "2026-11-01T17:11:05.991175+00:00"
+    },
+    {
+      "seq": 52,
+      "type": "tool_call",
+      "payload": {
+        "call_id": "mock_plan_route_65991",
+        "tool": "plan_route",
+        "args": {
+          "from": "乌鲁木齐",
+          "to": "天山天池",
+          "mode": "drive"
+        },
+        "summary": "正在计算 乌鲁木齐 → 天山天池 路程…",
+        "verbose": "{\"from\": \"乌鲁木齐\", \"to\": \"天山天池\", \"mode\": \"drive\"}"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "db7644017f01403da90996bd54907c38",
+      "created_at": "2026-11-01T17:11:05.991508+00:00"
+    },
+    {
+      "seq": 53,
+      "type": "tool_result",
+      "payload": {
+        "call_id": "mock_plan_route_65991",
+        "tool": "plan_route",
+        "ok": true,
+        "summary": "路径规划 · 129 分钟 / 68.9 公里（驾车）",
+        "data": {
+          "source": "mock",
+          "from_poi": "乌鲁木齐",
+          "to_poi": "天山天池",
+          "mode": "drive",
+          "distance_km": 68.9,
+          "minutes": 129,
+          "road_refs": [
+            "G217"
+          ],
+          "tolls": null,
+          "toll_distance_km": null,
+          "has_toll_road": null,
+          "source_ref": "route:870adcf4a6bd",
+          "polyline": null
+        },
+        "error": null,
+        "duration_ms": 0
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "db7644017f01403da90996bd54907c38",
+      "created_at": "2026-11-01T17:11:05.992078+00:00"
+    },
+    {
+      "seq": 54,
+      "type": "plan_patch",
+      "payload": {
+        "version": 3,
+        "ops": [
+          {
+            "op": "remove_stop",
+            "stop_id": "s_78ea9be3"
+          },
+          {
+            "op": "set_day_rhythm",
+            "day_index": 2,
+            "rhythm": {
+              "wake": "09:00",
+              "sleep": "23:00"
+            }
+          },
+          {
+            "op": "insert_stop",
+            "day_index": 2,
+            "at_seq": 1,
+            "stop": {
+              "poi": {
+                "name": "可可托海景区",
+                "lng": 89.7204,
+                "lat": 47.1912,
+                "amap_poi_id": "B0FFHR22K1",
+                "city": "富蕴",
+                "source_ref": "poi:58fac39c9dde"
+              },
+              "activities": [
+                {
+                  "type": "visit",
+                  "title": "可可托海景区 · 额尔齐斯大峡谷",
+                  "time_window": {
+                    "start": "09:30",
+                    "end": "13:00"
+                  },
+                  "note": "核心是神钟山与额河峡谷"
+                },
+                {
+                  "type": "meal",
+                  "title": "午餐 · 自行安排",
+                  "time_window": {
+                    "start": "13:00",
+                    "end": "14:00"
+                  }
+                },
+                {
+                  "type": "stay",
+                  "title": "住宿 · 可可托海（自行安排）",
+                  "time_window": {
+                    "start": "21:10",
+                    "end": "22:10"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "op": "insert_stop",
+            "day_index": 2,
+            "at_seq": 2,
+            "stop": {
+              "poi": {
+                "name": "阿勒泰市克兰河",
+                "lng": 88.1396,
+                "lat": 47.8452,
+                "amap_poi_id": "B0FFHA11K1",
+                "city": "阿勒泰",
+                "source_ref": "poi:f60b760658fb"
+              },
+              "activities": [
+                {
+                  "type": "visit",
+                  "title": "阿勒泰克兰河 · 傍晚散步",
+                  "time_window": {
+                    "start": "17:00",
+                    "end": "18:30"
+                  }
+                },
+                {
+                  "type": "meal",
+                  "title": "晚餐 · 自行安排",
+                  "time_window": {
+                    "start": "18:45",
+                    "end": "19:45"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "trip": {
+          "trip_id": "xj-progressive-demo",
+          "title": "北疆 3 日小环线 · 五一自驾",
+          "version": 3,
+          "constraints": {
+            "origin": "上海",
+            "destination": "新疆",
+            "date_range": {
+              "start": "2026-05-01",
+              "end": "2026-05-03",
+              "note": null
+            },
+            "travelers": 2,
+            "budget": {
+              "total": 12000.0,
+              "level": "mid",
+              "per_person_est": null
+            },
+            "transport_mode": "self_drive",
+            "vehicle": null,
+            "pace": "relaxed",
+            "diet": [],
+            "must_go": [
+              {
+                "name": "独库公路",
+                "amap_poi_id": null,
+                "lng": null,
+                "lat": null,
+                "city": null,
+                "source_ref": null,
+                "season_closure": {
+                  "open_from": "06-01",
+                  "open_to": "10-15",
+                  "note": "往年 6 月上旬才通车，五一大概率仍在管制",
+                  "source_ref": null
+                }
+              }
+            ],
+            "must_avoid": [],
+            "assumptions": [
+              "按 2 人、中等预算估算",
+              "5.1–5.3 三天，乌市取还车"
+            ]
+          },
+          "days": [
+            {
+              "day_index": 1,
+              "date": "2026-05-01",
+              "theme": "上海→乌鲁木齐 · 天山天池",
+              "rhythm": {
+                "wake": "09:00:00",
+                "sleep": "22:00:00"
+              },
+              "stops": [
+                {
+                  "stop_id": "s_715640cb",
+                  "seq": 1,
+                  "poi": {
+                    "name": "天山天池",
+                    "amap_poi_id": "B0FFH2N3C1",
+                    "lng": 88.1247,
+                    "lat": 43.8842,
+                    "city": "昌吉",
+                    "address": null,
+                    "source_ref": "poi:de99ed945844"
+                  },
+                  "activities": [
+                    {
+                      "activity_id": "a_18f478d8",
+                      "seq": 1,
+                      "type": "visit",
+                      "title": "天山天池 · 半日环湖",
+                      "time_window": {
+                        "start": "09:00:00",
+                        "end": "12:30:00"
+                      },
+                      "note": "上午光线好，下午逆光",
+                      "tips": [],
+                      "transit_from_prev": null,
+                      "transit_detail": null,
+                      "ticket": null,
+                      "source_refs": []
+                    }
+                  ],
+                  "opening_hours": null
+                },
+                {
+                  "stop_id": "s_731cc124",
+                  "seq": 2,
+                  "poi": {
+                    "name": "新疆国际大巴扎",
+                    "amap_poi_id": "B0FFG1K9A0",
+                    "lng": 87.6165,
+                    "lat": 43.7915,
+                    "city": "乌鲁木齐",
+                    "address": null,
+                    "source_ref": "poi:66b08258f2fb"
+                  },
+                  "activities": [
+                    {
+                      "activity_id": "a_4c81c503",
+                      "seq": 1,
+                      "type": "meal",
+                      "title": "午餐 · 自行安排",
+                      "time_window": {
+                        "start": "13:30:00",
+                        "end": "14:30:00"
+                      },
+                      "note": null,
+                      "tips": [],
+                      "transit_from_prev": null,
+                      "transit_detail": null,
+                      "ticket": null,
+                      "source_refs": []
+                    },
+                    {
+                      "activity_id": "a_359956a1",
+                      "seq": 2,
+                      "type": "visit",
+                      "title": "新疆国际大巴扎 · 老城闲逛",
+                      "time_window": {
+                        "start": "15:00:00",
+                        "end": "17:30:00"
+                      },
+                      "note": null,
+                      "tips": [],
+                      "transit_from_prev": null,
+                      "transit_detail": null,
+                      "ticket": null,
+                      "source_refs": []
+                    },
+                    {
+                      "activity_id": "a_aedff3c9",
+                      "seq": 3,
+                      "type": "meal",
+                      "title": "晚餐 · 自行安排",
+                      "time_window": {
+                        "start": "18:00:00",
+                        "end": "19:00:00"
+                      },
+                      "note": null,
+                      "tips": [],
+                      "transit_from_prev": null,
+                      "transit_detail": null,
+                      "ticket": null,
+                      "source_refs": []
+                    },
+                    {
+                      "activity_id": "a_8ef9b1ed",
+                      "seq": 4,
+                      "type": "stay",
+                      "title": "住宿 · 乌鲁木齐（自行安排）",
+                      "time_window": {
+                        "start": "20:00:00",
+                        "end": "21:00:00"
+                      },
+                      "note": null,
+                      "tips": [],
+                      "transit_from_prev": null,
+                      "transit_detail": null,
+                      "ticket": null,
+                      "source_refs": []
+                    }
+                  ],
+                  "opening_hours": null
+                }
+              ],
+              "status": "confirmed",
+              "confirm_memo": null,
+              "overnight": "乌鲁木齐"
+            },
+            {
+              "day_index": 2,
+              "date": "2026-05-02",
+              "theme": "乌市→可可托海 · 额尔齐斯大峡谷",
+              "rhythm": {
+                "wake": "09:00:00",
+                "sleep": "23:00:00"
+              },
+              "stops": [
+                {
+                  "stop_id": "s_b4b07a22",
+                  "seq": 1,
+                  "poi": {
+                    "name": "可可托海景区",
+                    "amap_poi_id": "B0FFHR22K1",
+                    "lng": 89.7204,
+                    "lat": 47.1912,
+                    "city": "富蕴",
+                    "address": null,
+                    "source_ref": "poi:58fac39c9dde"
+                  },
+                  "activities": [
+                    {
+                      "activity_id": "a_4de16b3c",
+                      "seq": 1,
+                      "type": "visit",
+                      "title": "可可托海景区 · 额尔齐斯大峡谷",
+                      "time_window": {
+                        "start": "09:30:00",
+                        "end": "13:00:00"
+                      },
+                      "note": "核心是神钟山与额河峡谷",
+                      "tips": [],
+                      "transit_from_prev": null,
+                      "transit_detail": null,
+                      "ticket": null,
+                      "source_refs": []
+                    },
+                    {
+                      "activity_id": "a_9597ee70",
+                      "seq": 2,
+                      "type": "meal",
+                      "title": "午餐 · 自行安排",
+                      "time_window": {
+                        "start": "13:00:00",
+                        "end": "14:00:00"
+                      },
+                      "note": null,
+                      "tips": [],
+                      "transit_from_prev": null,
+                      "transit_detail": null,
+                      "ticket": null,
+                      "source_refs": []
+                    },
+                    {
+                      "activity_id": "a_fa9802c7",
+                      "seq": 3,
+                      "type": "stay",
+                      "title": "住宿 · 可可托海（自行安排）",
+                      "time_window": {
+                        "start": "21:10:00",
+                        "end": "22:10:00"
+                      },
+                      "note": null,
+                      "tips": [],
+                      "transit_from_prev": null,
+                      "transit_detail": null,
+                      "ticket": null,
+                      "source_refs": []
+                    }
+                  ],
+                  "opening_hours": null
+                },
+                {
+                  "stop_id": "s_289af179",
+                  "seq": 2,
+                  "poi": {
+                    "name": "阿勒泰市克兰河",
+                    "amap_poi_id": "B0FFHA11K1",
+                    "lng": 88.1396,
+                    "lat": 47.8452,
+                    "city": "阿勒泰",
+                    "address": null,
+                    "source_ref": "poi:f60b760658fb"
+                  },
+                  "activities": [
+                    {
+                      "activity_id": "a_1ca3390b",
+                      "seq": 1,
+                      "type": "visit",
+                      "title": "阿勒泰克兰河 · 傍晚散步",
+                      "time_window": {
+                        "start": "17:00:00",
+                        "end": "18:30:00"
+                      },
+                      "note": null,
+                      "tips": [],
+                      "transit_from_prev": null,
+                      "transit_detail": null,
+                      "ticket": null,
+                      "source_refs": []
+                    },
+                    {
+                      "activity_id": "a_76db6d50",
+                      "seq": 2,
+                      "type": "meal",
+                      "title": "晚餐 · 自行安排",
+                      "time_window": {
+                        "start": "18:45:00",
+                        "end": "19:45:00"
+                      },
+                      "note": null,
+                      "tips": [],
+                      "transit_from_prev": null,
+                      "transit_detail": null,
+                      "ticket": null,
+                      "source_refs": []
+                    }
+                  ],
+                  "opening_hours": null
+                }
+              ],
+              "status": "proposed",
+              "confirm_memo": "Day 2 · 可可托海为主，加阿勒泰傍晚散步；拒绝了「一天赶到禾木」的方案（车程 6h+）",
+              "overnight": "可可托海"
+            },
+            {
+              "day_index": 3,
+              "date": "2026-05-03",
+              "theme": "可可托海→禾木 · 长途日",
+              "rhythm": {
+                "wake": "09:00:00",
+                "sleep": "23:00:00"
+              },
+              "stops": [
+                {
+                  "stop_id": "s_4cef1dc2",
+                  "seq": 1,
+                  "poi": {
+                    "name": "布尔津五彩滩",
+                    "amap_poi_id": "B0FFHB22K1",
+                    "lng": 86.8744,
+                    "lat": 47.8045,
+                    "city": "布尔津",
+                    "address": null,
+                    "source_ref": "poi:f0b93b23e73a"
+                  },
+                  "activities": [],
+                  "opening_hours": null
+                }
+              ],
+              "status": "skeleton",
+              "confirm_memo": null,
+              "overnight": "禾木"
+            }
+          ],
+          "revision_log": [
+            {
+              "version": 1,
+              "turn_seq": 3,
+              "summary": "生成 3 天骨架：乌市—可可托海—禾木",
+              "user_request": "选 A",
+              "op_count": 3,
+              "changed_stop_ids": [
+                "*"
+              ],
+              "changed_activity_ids": [
+                "*"
+              ],
+              "created_at": "2026-11-01T17:11:05.974862+00:00"
+            },
+            {
+              "version": 2,
+              "turn_seq": 4,
+              "summary": "填充 Day 1：上海→乌鲁木齐 · 天山天池",
+              "user_request": null,
+              "op_count": 4,
+              "changed_stop_ids": [
+                "s_715640cb",
+                "s_731cc124",
+                "s_d6b74f8c"
+              ],
+              "changed_activity_ids": [
+                "a_18f478d8",
+                "a_359956a1",
+                "a_4c81c503",
+                "a_8ef9b1ed",
+                "a_aedff3c9"
+              ],
+              "created_at": "2026-11-01T17:11:05.983998+00:00"
+            },
+            {
+              "version": 3,
+              "turn_seq": 6,
+              "summary": "填充 Day 2：乌市→可可托海 · 额尔齐斯大峡谷",
+              "user_request": "继续规划 Day 2",
+              "op_count": 4,
+              "changed_stop_ids": [
+                "s_289af179",
+                "s_78ea9be3",
+                "s_b4b07a22"
+              ],
+              "changed_activity_ids": [
+                "a_1ca3390b",
+                "a_4de16b3c",
+                "a_76db6d50",
+                "a_9597ee70",
+                "a_fa9802c7"
+              ],
+              "created_at": "2026-11-01T17:11:05.992592+00:00"
+            }
+          ],
+          "created_at": "2026-11-01T17:11:05.974759+00:00",
+          "updated_at": "2026-11-01T17:11:05.992577+00:00",
+          "status": "planning",
+          "skeleton_confirmed": true,
+          "decision_log": [
+            {
+              "seq": 1,
+              "day_index": 1,
+              "kind": "confirm",
+              "text": "Day 1 · 天池放上午（光线+人少），大巴扎留傍晚；拒绝了「天池+南山」的双景点方案（太赶）",
+              "turn_id": null,
+              "created_at": "2026-11-01T17:11:05.986414+00:00"
+            }
+          ],
+          "plan_flow": "progressive"
+        },
+        "derived": {
+          "days": [
+            {
+              "day_index": 1,
+              "window": {
+                "first_start": "09:00:00",
+                "last_end": "21:00:00",
+                "total_hours": 12.0,
+                "transit_hours": 0.0
+              },
+              "load_hours": 9.0,
+              "conflicts": []
+            },
+            {
+              "day_index": 2,
+              "window": {
+                "first_start": "09:30:00",
+                "last_end": "22:10:00",
+                "total_hours": 12.7,
+                "transit_hours": 0.0
+              },
+              "load_hours": 8.0,
+              "conflicts": []
+            },
+            {
+              "day_index": 3,
+              "window": {
+                "first_start": null,
+                "last_end": null,
+                "total_hours": 0.0,
+                "transit_hours": 0.0
+              },
+              "load_hours": 0.0,
+              "conflicts": []
+            }
+          ],
+          "booking_timeline": [],
+          "budget_summary": {
+            "tickets_total": 0.0,
+            "hotels_total": 0.0,
+            "food_est_total": 560.0,
+            "transit_est_total": 160.0,
+            "grand_total": 720.0,
+            "per_person": 360.0,
+            "budget_total": 12000.0,
+            "over_budget_by": 0.0,
+            "lodging_included": false
+          },
+          "conflicts": [
+            {
+              "id": "season_closed_06-01_独库公路_de6276",
+              "type": "season_closed",
+              "severity": "error",
+              "day_index": null,
+              "stop_id": null,
+              "activity_id": null,
+              "message": "必去点「独库公路」季节性开放：06-01–10-15，本次行程日期 2026-05-01 无法通行。（往年 6 月上旬才通车，五一大概率仍在管制）",
+              "suggested_fix": "三选一：改期到开放窗口内；用替代方案并把它从必去清单移除；或保留为「下次再来」。请在对话中做出选择。",
+              "ask_user": {
+                "ask_id": "season_beaea0",
+                "intro": "独库公路在本次日期内未开放，怎么处理？",
+                "purpose": "other",
+                "questions": [
+                  {
+                    "question": "独库公路 季节性未开放，你想怎么处理？",
+                    "multi": false,
+                    "options": [
+                      {
+                        "id": "keep",
+                        "label": "保持现方案",
+                        "note_hint": "把它移到「下次再来」"
+                      },
+                      {
+                        "id": "june",
+                        "label": "改到 6 月出行",
+                        "note_hint": "例如 6.6–6.13，需重查机票"
+                      },
+                      {
+                        "id": "replace",
+                        "label": "换成其他目的地",
+                        "note_hint": "例如赛里木湖加一天"
+                      }
+                    ],
+                    "note_hint": "补充说明",
+                    "input": "chips"
+                  }
+                ],
+                "allow_note": true,
+                "allow_skip": true
+              }
+            }
+          ],
+          "per_day_status": {
+            "1": "confirmed",
+            "2": "proposed",
+            "3": "skeleton"
+          },
+          "ok": false,
+          "today": "2026-04-26"
+        },
+        "changed": {
+          "day_indexes": [
+            2
+          ],
+          "stop_ids": [
+            "s_289af179",
+            "s_78ea9be3",
+            "s_b4b07a22"
+          ],
+          "activity_ids": [
+            "a_1ca3390b",
+            "a_4de16b3c",
+            "a_76db6d50",
+            "a_9597ee70",
+            "a_fa9802c7"
+          ],
+          "downgraded_days": []
+        },
+        "diff": [
+          {
+            "op": "add",
+            "activity_id": "a_4de16b3c",
+            "stop_id": null,
+            "day_index": 2,
+            "title": "可可托海景区 · 额尔齐斯大峡谷",
+            "field": "activity",
+            "after": "09:30:00–13:00:00"
+          },
+          {
+            "op": "add",
+            "activity_id": "a_9597ee70",
+            "stop_id": null,
+            "day_index": 2,
+            "title": "午餐 · 自行安排",
+            "field": "activity",
+            "after": "13:00:00–14:00:00"
+          },
+          {
+            "op": "add",
+            "activity_id": "a_fa9802c7",
+            "stop_id": null,
+            "day_index": 2,
+            "title": "住宿 · 可可托海（自行安排）",
+            "field": "activity",
+            "after": "21:10:00–22:10:00"
+          },
+          {
+            "op": "add",
+            "activity_id": "a_1ca3390b",
+            "stop_id": null,
+            "day_index": 2,
+            "title": "阿勒泰克兰河 · 傍晚散步",
+            "field": "activity",
+            "after": "17:00:00–18:30:00"
+          },
+          {
+            "op": "add",
+            "activity_id": "a_76db6d50",
+            "stop_id": null,
+            "day_index": 2,
+            "title": "晚餐 · 自行安排",
+            "field": "activity",
+            "after": "18:45:00–19:45:00"
+          },
+          {
+            "op": "add",
+            "stop_id": "s_b4b07a22",
+            "title": "可可托海景区",
+            "field": "stop"
+          },
+          {
+            "op": "add",
+            "stop_id": "s_289af179",
+            "title": "阿勒泰市克兰河",
+            "field": "stop"
+          },
+          {
+            "op": "del",
+            "stop_id": "s_78ea9be3",
+            "title": "可可托海景区",
+            "field": "stop"
+          }
+        ],
+        "reason": "Day 2 草案",
+        "route_legs": [
+          {
+            "leg_id": "s_715640cb__s_731cc124",
+            "trip_id": "xj-progressive-demo",
+            "day_index": 1,
+            "from_stop_id": "s_715640cb",
+            "to_stop_id": "s_731cc124",
+            "from_name": "天山天池",
+            "to_name": "新疆国际大巴扎",
+            "mode": "drive",
+            "distance_m": null,
+            "duration_min": null,
+            "polyline": null,
+            "source": null,
+            "fetched_at": null,
+            "disclaimer": true
+          },
+          {
+            "leg_id": "s_b4b07a22__s_289af179",
+            "trip_id": "xj-progressive-demo",
+            "day_index": 2,
+            "from_stop_id": "s_b4b07a22",
+            "to_stop_id": "s_289af179",
+            "from_name": "可可托海景区",
+            "to_name": "阿勒泰市克兰河",
+            "mode": "drive",
+            "distance_m": null,
+            "duration_min": null,
+            "polyline": null,
+            "source": null,
+            "fetched_at": null,
+            "disclaimer": true
+          }
+        ]
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "db7644017f01403da90996bd54907c38",
+      "created_at": "2026-11-01T17:11:05.993505+00:00"
+    },
+    {
+      "seq": 55,
+      "type": "message",
+      "payload": {
+        "role": "assistant",
+        "text": "**Day 2 草案**（乌市→可可托海）\n- 可可托海放上午到中午：峡谷徒步要 3 小时，下午人多。\n- 傍晚去阿勒泰克兰河：顺路，不额外绕行。\n- 取舍：没有今天直接赶到禾木——那样全程 6 小时以上，会毁掉 Day 3 的日落。",
+        "at": "01:11",
+        "model": "Mock · Trace Planner"
+      },
+      "trip_id": "xj-progressive-demo",
+      "turn_id": "db7644017f01403da90996bd54907c38",
+      "created_at": "2026-11-01T17:11:05.993988+00:00"
+    }
+  ]
+}

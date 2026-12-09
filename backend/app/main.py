@@ -22,6 +22,7 @@ from app.config import PROJECT_DIR, get_settings
 from app.db import Database, set_db
 from app.runtime import RuntimeSettingsStore
 from app.seed.loader import seed_database
+from app.services.place_cache import PlaceCacheService
 from app.services.wiring import wire_services
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -51,6 +52,18 @@ async def lifespan(app: FastAPI):
     app.state.runtime = runtime
     app.state.db = db
     wire_services(app, settings, db)
+    # 回填地点身份库：历史 tool_cache 的 search_poi 结果 + 各 trip 候选池。
+    # 幂等；让已有行程立即享受「同地点不重复查」。
+    try:
+        stats = await PlaceCacheService(db, settings).backfill()
+        logger.info(
+            "places backfill: cache=%s trips=%s places=%s",
+            stats.get("cache"),
+            stats.get("trips"),
+            stats.get("places"),
+        )
+    except Exception:
+        logger.exception("places backfill failed (continuing)")
     logger.info(
         "database=%s demo=%s llm=%s map=%s",
         db.backend,
@@ -95,10 +108,24 @@ async def spa(path: str):
         root = FRONTEND_DIST.resolve()
         candidate = (FRONTEND_DIST / path).resolve() if path else None
         if candidate and candidate.is_file() and (candidate == root or root in candidate.parents):
-            return FileResponse(candidate)
+            # 构建产物是内容哈希命名：可长缓存；index.html 绝不能缓存，
+            # 否则用户刷新后仍吃到旧 bundle（骨架卡等新交互看起来「没生效」）
+            immutable = "assets" in candidate.parts
+            return FileResponse(
+                candidate,
+                headers={
+                    "Cache-Control": (
+                        "public, max-age=31536000, immutable"
+                        if immutable
+                        else "no-cache, no-store, must-revalidate"
+                    )
+                },
+            )
         index = root / "index.html"
         if index.is_file():
-            return FileResponse(index)
+            return FileResponse(
+                index, headers={"Cache-Control": "no-cache, no-store, must-revalidate"}
+            )
     return JSONResponse(
         {
             "app": "Trace Planner",

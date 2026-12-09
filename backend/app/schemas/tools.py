@@ -36,7 +36,15 @@ class ToolName(StrEnum):
     # 调研（02 §2）
     DISPATCH_RESEARCH = "dispatch_research"
     SUBMIT_FINDINGS = "submit_findings"
+    # 过程记忆（progressive-plan 02 §4）
+    NOTE_PREFERENCE = "note_preference"
+    # 知识库检索 / 攻略抓取（progressive-plan 03 §3、§7）
+    RECALL_RESEARCH = "recall_research"
+    FETCH_GUIDE = "fetch_guide"
+    # 对话内路线预览图（不写 Trip）：服务端逐段 plan_route 后发 route_preview 事件
+    PREVIEW_ROUTES = "preview_routes"
     # 写入
+    PROPOSE_SPOTS = "propose_spots"
     DRAFT_ITINERARY = "draft_itinerary"
     UPDATE_ITINERARY = "update_itinerary"
 
@@ -86,11 +94,105 @@ class DraftItineraryArgs(BaseModel):
     summary: str | None = None
 
 
+class SpotCandidateArgs(BaseModel):
+    """``propose_spots`` 的单个候选。
+
+    对模型宽容（extra=ignore + 别名），因为这是高频结构化写入；进入 Trip 文档前
+    会由 PlanService 用 `SpotCandidate` 的严格模型再校验一遍。
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    candidate_id: str | None = None
+    name: str
+    region: str | None = None
+    city: str | None = None
+    amap_poi_id: str | None = None
+    lng: float | None = None
+    lat: float | None = None
+    why: str | None = None
+    suggested_hours: float | None = None
+    tags: list[str] = Field(default_factory=list)
+    source_refs: list[str] = Field(default_factory=list)
+    source_ref: str | None = None
+    origin: Literal["research", "user"] = "research"
+    needs_verification: bool = False
+
+
+class ProposeSpotsArgs(BaseModel):
+    """候选景点池（S1.5）。坐标/来源必须来自 search_poi / 调研知识库。"""
+
+    model_config = ConfigDict(extra="ignore")
+
+    candidates: list[SpotCandidateArgs] | list[str] | str
+    summary: str | None = None
+
+
+class PreviewRouteStopArgs(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    #: 候选 ID / trip 里的 stop_id；也可以只给 name 让服务端解析
+    stop_id: str | None = None
+    name: str
+    lng: float | None = None
+    lat: float | None = None
+    source_ref: str | None = None
+
+
+class PreviewRouteOptionArgs(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    option_id: str | None = None
+    label: str
+    subtitle: str | None = None
+    recommended: bool = False
+    mode: Literal["drive", "walk", "transit"] = "drive"
+    stops: list[PreviewRouteStopArgs | str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+
+class PreviewRoutesArgs(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    title: str | None = None
+    intro: str | None = None
+    note: str | None = None
+    options: list[PreviewRouteOptionArgs] | str
+
+
 class UpdateItineraryArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     ops: list[dict[str, Any]]
     summary: str | None = None
+    #: 把某一天写成 proposed 时预写的取舍说明，confirm 时搬进 decision_log（01 §5.1）
+    confirm_memo: str | None = None
+    #: memo 落点天；省略时要求本回合只改了一天
+    day_index: int | None = None
+    #: 骨架修正 / 大改摘要，写 decision_log(kind=replan)（02 §4）
+    decision_note: str | None = None
+
+
+class NotePreferenceArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str
+    day_index: int | None = None
+
+
+class RecallResearchArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    day_index: int | None = None
+    places: list[str] = Field(default_factory=list)
+    topics: list[str] = Field(default_factory=list)
+    limit: int = Field(default=8, ge=1, le=20)
+
+
+class FetchGuideArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    urls: list[str] = Field(min_length=1, max_length=5)
 
 
 class PoiResult(BaseModel):
@@ -141,6 +243,11 @@ class RouteResult(BaseModel):
     toll_distance_km: float | None = None
     has_toll_road: bool | None = None
     source_ref: str
+    #: 求解时实际使用的端点坐标：名字版路线先 geocode，缓存 key 和地点库都靠它
+    from_lng: float | None = None
+    from_lat: float | None = None
+    to_lng: float | None = None
+    to_lat: float | None = None
     #: 真实道路几何 [[lng, lat], ...]；仅 drive/walk/transit 有，航班/火车为 None
     polyline: list[list[float]] | None = None
 

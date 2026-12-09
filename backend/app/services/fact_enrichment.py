@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -23,6 +24,7 @@ from app.config import Settings
 from app.schemas.plan import (
     Activity,
     ActivityType,
+    DayStatus,
     Stop,
     Ticket,
     TicketKind,
@@ -88,7 +90,11 @@ class FactEnricher:
             "ticket": [],
             "closure": [],
         }
-        for _day, stop in trip.iter_stops():
+        for day, stop in trip.iter_stops():
+            # confirmed 天是用户已经点头的内容，自动补齐不能再碰：
+            # 改一个 ticket 也会触发 apply_ops 把整天下调 proposed，逼用户重确认。
+            if day.status == DayStatus.CONFIRMED:
+                continue
             visits = [a for a in stop.activities if a.type == ActivityType.VISIT]
             if not visits:
                 continue
@@ -99,13 +105,20 @@ class FactEnricher:
                     ("ticket", stop, next(a for a in visits if self._needs_ticket(a)))
                 )
         # 自驾长途段缺封路证据
-        for _day, _stop, act in trip.iter_activities():
+        for day, _stop, act in trip.iter_activities():
+            if day.status == DayStatus.CONFIRMED:
+                continue
             detail = act.transit_detail
             if detail is None:
                 continue
             mode = getattr(detail, "mode", None)
             mode = mode.value if hasattr(mode, "value") else mode
             if mode != "self_drive" or getattr(detail, "season_closure", None) is not None:
+                continue
+            condition = str(getattr(detail, "road_condition", "") or "")
+            # Agent 已经明确核查过「本段无在期封闭」时，不要再自动补齐：
+            # 否则每轮都会重新查一次，且容易被无关公告再次误挂。
+            if any(marker in condition for marker in ("无在期封闭", "无季节封闭", "无封路", "与本段无关")):
                 continue
             road = next(iter(getattr(detail, "road_refs", []) or []), None)
             if road:
@@ -195,9 +208,17 @@ class FactEnricher:
             road = next(iter(getattr(activity.transit_detail, "road_refs", []) or []), None)
             if not road:
                 return None
+            # 封路公告最怕「张冠李戴」：G30 星星峡—哈密段的施工公告曾被
+            # 自动挂到乌鲁木齐→克拉玛依段上，清掉后又被这里重填。
+            # 自动回填只认「本段起终点都出现在公告/备注里」的条目；
+            # 拿不到起终点或对不上，就宁可不填，交回模型/用户显式核实。
+            endpoints = self._route_endpoints(activity)
+            if len(endpoints) < 2:
+                return None
+            target = " ".join([*endpoints, road])
             outcome = await self.registry.execute(
                 "closure_notice_lookup",
-                {"target": road},
+                {"target": target},
                 "real",
                 trip_id=trip_id,
                 turn_id=turn_id,
@@ -205,9 +226,13 @@ class FactEnricher:
             )
             if not outcome.ok or not outcome.source_refs:
                 return None
-            closure = self._closure_from(outcome.data or {}, outcome.source_refs[0])
+            closure = self._closure_from(
+                outcome.data or {}, outcome.source_refs[0], endpoints
+            )
             if closure is None:
-                return [], f"「{road}」封路公告没有可核实来源"
+                return [], (
+                    f"「{road}」的封路公告与本段（{'→'.join(endpoints)}）不匹配，未回填"
+                )
             return (
                 [
                     {
@@ -216,9 +241,38 @@ class FactEnricher:
                         "patch": {"transit_detail": {**activity.transit_detail.model_dump(mode="json"), "season_closure": closure}},
                     }
                 ],
-                f"「{road}」封路窗口",
+                f"「{road}」封路窗口（{'→'.join(endpoints)}）",
             )
         return None
+
+    @staticmethod
+    def _route_endpoints(activity: Activity) -> list[str]:
+        """从长途活动标题里取本段起终点，例如「乌鲁木齐 → 克拉玛依」。"""
+        title = str(getattr(activity, "title", "") or "")
+        head = re.split(r"[（(]", title, maxsplit=1)[0]
+        head = re.sub(r"^\s*(自驾|长途|包车|驱车)\s*[·:：\-—]?\s*", "", head)
+        parts: list[str] = []
+        for chunk in re.split(r"[→—–>]+", head):
+            name = re.split(r"[·|/]", chunk)[0].strip()
+            name = re.sub(r"^(从|由|自)\s*", "", name)
+            name = re.sub(r"\s*(出发|抵达|到达|前往)\s*$", "", name)
+            if len(name) >= 2 and name not in parts:
+                parts.append(name)
+        if len(parts) < 2:
+            return []
+        return [parts[0], parts[-1]]
+
+    @staticmethod
+    def _term_in(term: str, text: str) -> bool:
+        """允许「乌鲁木齐天山」匹配「乌鲁木齐」这类城市+机场后缀。"""
+        if not term or not text:
+            return False
+        if term in text:
+            return True
+        for size in range(len(term) - 1, 1, -1):
+            if term[:size] in text:
+                return True
+        return False
 
     @staticmethod
     def _ticket_from(data: dict[str, Any], ref: str) -> dict[str, Any] | None:
@@ -269,18 +323,27 @@ class FactEnricher:
         return Ticket.model_validate(ticket).model_dump(mode="json")
 
     @staticmethod
-    def _closure_from(data: dict[str, Any], ref: str) -> dict[str, Any] | None:
+    def _closure_from(
+        data: dict[str, Any], ref: str, endpoints: list[str] | None = None
+    ) -> dict[str, Any] | None:
         if data.get("status") != EvidenceStatus.VERIFIED.value:
             return None
+        if not endpoints or len(endpoints) < 2:
+            return None
         closures = (data.get("value") or {}).get("closures") or []
-        item = next((c for c in closures if isinstance(c, dict)), None)
-        if item is None:
-            return None
-        if not item.get("open_from") and not item.get("open_to"):
-            return None
-        return {
-            "open_from": item.get("open_from"),
-            "open_to": item.get("open_to"),
-            "note": item.get("note"),
-            "source_ref": ref,
-        }
+        for item in closures:
+            if not isinstance(item, dict):
+                continue
+            if not item.get("open_from") and not item.get("open_to"):
+                continue
+            haystack = f"{item.get('target') or ''} {item.get('note') or ''}"
+            # 起终点都要能在公告里找到，才认为这条封路适用于本段。
+            if not all(FactEnricher._term_in(term, haystack) for term in endpoints):
+                continue
+            return {
+                "open_from": item.get("open_from"),
+                "open_to": item.get("open_to"),
+                "note": item.get("note"),
+                "source_ref": ref,
+            }
+        return None
