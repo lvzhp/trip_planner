@@ -9,26 +9,11 @@ import L from 'leaflet'
 import type {
   DayStatus, CandidatePlace, DiffEntry, FlightDetail, MapLayers, RouteLeg, SavedPlace, Stop, Trip } from '../types'
 import type { MapController } from './controller'
-import { shortName, timeDiff } from '../lib/format'
+import { dayColor, lineColor, shortName, timeDiff } from '../lib/format'
 import { prefersReducedMotion } from '../lib/useMediaQuery'
 import { placeIcon } from '../lib/placeMeta'
 import { clusterCandidates, firstLocated } from './layers/candidates'
 import { legLabel } from './layers/routeLabel'
-
-const DAY_COLORS: Record<number, string> = {
-  1: 'hsl(152,55%,33%)',
-  2: 'hsl(200,62%,42%)',
-  3: 'hsl(262,52%,50%)',
-  4: 'hsl(326,55%,46%)',
-  5: 'hsl(14,68%,48%)',
-  6: 'hsl(40,78%,42%)',
-  7: 'hsl(76,52%,36%)',
-  8: 'hsl(110,45%,36%)',
-  9: 'hsl(172,52%,34%)',
-  10: 'hsl(216,58%,46%)',
-  11: 'hsl(284,46%,48%)',
-  12: 'hsl(344,58%,46%)',
-}
 
 const WAYPOINT_COORDS: Record<string, [number, number]> = {
   果子沟大桥: [81.62, 44.47],
@@ -117,6 +102,10 @@ export class LeafletCanvas implements MapController {
   private _applyTheme() {
     const dark = document.documentElement.dataset.theme === 'dark'
     this.container.classList.toggle('leaflet-dark', dark)
+    // token 颜色随主题变化：marker 与折线一起重绘（H14）
+    if (!this.stops.length) return
+    for (const stop of this.stops) this._renderMarker(stop)
+    for (const dayIndex of new Set(this.stops.map(stop => stop.dayIndex))) this._renderDayRoutes(dayIndex)
   }
 
   setTrip(trip: Trip) {
@@ -150,7 +139,7 @@ export class LeafletCanvas implements MapController {
   }
 
   private _markerHtml(stop: MapStop): string {
-    const color = DAY_COLORS[((stop.dayIndex - 1) % 12) + 1]
+    const color = dayColor(stop.dayIndex)
     const diff = this.diffTags.get(stop.stopId)
     const status = stop.dayStatus || this.dayStatus.get(stop.dayIndex) || 'confirmed'
     return `<div class="tp-leaflet-pin status-${status}${this.selectedStop === stop.stopId ? ' selected' : ''}" style="--day-color:${color}">
@@ -284,7 +273,7 @@ export class LeafletCanvas implements MapController {
       ;(casing as any).__tpCasing = true
       out.push(casing)
       const roadMode = meta?.mode === 'walk' ? 'walk' : meta?.mode === 'transit' ? 'transit' : 'drive'
-      const color = roadMode === 'drive' ? '#1D6F5C' : '#2563EB'
+      const color = roadMode === 'drive' ? lineColor('drive') : lineColor(roadMode === 'transit' ? 'train' : 'city')
       const dashArray = roadMode === 'walk' ? '4 6' : roadMode === 'transit' ? '10 6' : undefined
       const statusStyle =
         status === 'proposed'
@@ -807,13 +796,13 @@ export class LeafletCanvas implements MapController {
     if (this.selectedDay !== 'all') this.applyDayFilter(this.selectedDay)
   }
 
-  destroy() {
+  destroy(clearContainer = true) {
     this.candidateLayer.clearLayers()
     this.savedLayer.clearLayers()
     this.themeObserver?.disconnect()
     this.resizeObserver?.disconnect()
     this.map.remove()
-    this.container.innerHTML = ''
+    if (clearContainer) this.container.innerHTML = ''
   }
 }
 

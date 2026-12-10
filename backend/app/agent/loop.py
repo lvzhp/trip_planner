@@ -9,6 +9,7 @@ trimming, ask_user parsing).
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import logging
 import re
@@ -610,6 +611,26 @@ class AgentLoop:
     # ------------------------------------------------------------------
     # event emitter
     # ------------------------------------------------------------------
+    def _partial_event(
+        self, trip_id: str, turn_id: str, text: str, message_id: str
+    ) -> SseEvent:
+        """token 流式的临时事件：不落库（seq=0），断线重放靠最终的完整 message。
+
+        前端按 `partial: true` 累加到当前流式气泡；完整消息到达后替换它。
+        """
+        return SseEvent(
+            seq=0,
+            type=EventType.MESSAGE,
+            payload={
+                "role": "assistant",
+                "text": text,
+                "partial": True,
+                "message_id": message_id,
+            },
+            trip_id=trip_id,
+            turn_id=turn_id,
+        )
+
     async def _emit(
         self, trip_id: str, turn_id: str, etype: EventType, payload: dict[str, Any]
     ) -> SseEvent:
@@ -911,8 +932,39 @@ class AgentLoop:
             tools = [] if opening_turn else self.registry.openai_tools(decision.allowed)
             # 协议保护：assistant.tool_calls 后必须跟齐 tool 消息，否则 DeepSeek 直接 400。
             _ensure_tool_message_pairs(messages)
+            # 真流式（H19）：provider 边收边推 delta，loop 以临时 message 事件转出。
+            # 不落库，最终仍以完整 message 收口；断线重放不会拿到半截 token。
+            queue: asyncio.Queue[str | None] = asyncio.Queue()
+            message_id = f"stream-{turn_id}-{step}"
+
+            async def push_delta(chunk_text: str) -> None:
+                if chunk_text:
+                    await queue.put(chunk_text)
+
+            # 测试替身 / 旧 provider 可能没有 on_delta：探测签名，保持向后兼容
+            supports_delta = "on_delta" in inspect.signature(provider.chat).parameters
+
+            async def run_provider() -> ProviderResponse:
+                try:
+                    if supports_delta:
+                        return await provider.chat(
+                            messages, tools, model, on_delta=push_delta
+                        )
+                    return await provider.chat(messages, tools, model)
+                finally:
+                    await queue.put(None)
+
+            provider_task = asyncio.create_task(run_provider())
+            response: ProviderResponse | None = None
             try:
-                response = await provider.chat(messages, tools, model)
+                while True:
+                    chunk = await queue.get()
+                    if chunk is None:
+                        break
+                    yield self._partial_event(
+                        trip.trip_id, turn_id, chunk, message_id
+                    )
+                response = await provider_task
             except ProviderError as exc:
                 yield await self._emit(
                     trip.trip_id,
@@ -926,6 +978,10 @@ class AgentLoop:
                     },
                 )
                 return
+            finally:
+                # 客户端断开 / 生成器提前关闭时不要留下后台 provider 任务
+                if not provider_task.done():
+                    provider_task.cancel()
 
             if response.reasoning:
                 yield await self._emit(
@@ -4373,6 +4429,9 @@ class AgentLoop:
             return "正在提交调研结论…"
         if name == ToolName.FETCH_PAGE:
             return f"正在抓取 {args.get('url', '')}…"
+        if name == ToolName.PREVIEW_ROUTES:
+            points = args.get("stops") or args.get("waypoints") or []
+            return f"正在预览 {len(points)} 个地点的路线…"
         if name == ToolName.RECALL_RESEARCH:
             day = args.get("day_index")
             return f"正在检索知识库{'（Day ' + str(day) + '）' if day else ''}…"

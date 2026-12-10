@@ -42,5 +42,6 @@ export interface MapController {
   clearLegHighlight: () => void
   /** 当前视野中心（「加地点」搜索附近用）；没有坐标时返回 null */
   viewCenter: () => { lng: number; lat: number } | null
-  destroy: () => void
+  /** 销毁适配器。StrictMode 双挂载时旧实例传 false，避免清掉新实例共用的容器 */
+  destroy: (clearContainer?: boolean) => void
 }

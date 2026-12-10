@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { AskUserAnswer } from '../types'
 import { useTripStore } from '../stores/tripStore'
 import { useUiStore } from '../stores/uiStore'
@@ -78,9 +78,15 @@ export function ChatPane({
   const sending = useTripStore(s => s.sending)
   const sendError = useTripStore(s => s.sendError)
   const readonly = useTripStore(s => s.readonly)
+  const stopped = useTripStore(s => s.stopped)
+  const streaming = useTripStore(s => s.streaming)
   const derived = useTripStore(s => s.derived)
   const openDrawer = useUiStore(s => s.openDrawer)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const lastLenRef = useRef(0)
+  const initialScrollDone = useRef(false)
+  const [newCount, setNewCount] = useState(0)
+  const [elapsed, setElapsed] = useState(0)
   const items = useMemo(() => buildChatItems(events), [events])
   const hasReady = items.some(item => item.kind === 'assistant' && item.card === 'ready')
   // 同一天多次修改 = 同一张卡原位更新，历史卡置灰（04 §3）
@@ -92,14 +98,60 @@ export function ChatPane({
     return last
   }, [items])
 
+  // 只有用户本来就在底部时才跟随新消息；否则保留阅读位置并显示浮标（H6）
   useLayoutEffect(() => {
     const host = scrollRef.current
     if (!host) return
-    const id = window.setTimeout(() => {
+    if (items.length === 0) initialScrollDone.current = false
+    const delta = items.length - lastLenRef.current
+    const initial = !initialScrollDone.current && items.length > 0
+    lastLenRef.current = items.length
+    const nearBottom = host.scrollHeight - host.scrollTop - host.clientHeight <= 80
+    if (initial) {
+      // 首屏 / 重新进入：直接落到底，不受后续一次渲染取消 timeout 的影响
       host.scrollTop = host.scrollHeight
-    }, 30)
-    return () => window.clearTimeout(id)
-  }, [items.length, sending])
+      initialScrollDone.current = true
+      setNewCount(0)
+      return
+    }
+    if (nearBottom) {
+      setNewCount(0)
+      const id = window.setTimeout(() => {
+        host.scrollTop = host.scrollHeight
+      }, 30)
+      return () => window.clearTimeout(id)
+    }
+    if (delta > 0) setNewCount(count => count + delta)
+  }, [items.length, sending, streaming?.text.length])
+
+  // 长任务不能只有一行静态文案：显示「正在做什么 + 已用时」（H19）
+  useEffect(() => {
+    if (!sending) {
+      setElapsed(0)
+      return
+    }
+    const startedAt = Date.now()
+    setElapsed(0)
+    const id = window.setInterval(() => setElapsed(Math.floor((Date.now() - startedAt) / 1000)), 1000)
+    return () => window.clearInterval(id)
+  }, [sending])
+
+  const currentStep = useMemo(() => {
+    for (let index = items.length - 1; index >= 0; index -= 1) {
+      const entry = items[index]
+      if (entry.kind !== 'tool-group') continue
+      const running = entry.items.find(item => !item.result) || entry.items[entry.items.length - 1]
+      if (running?.call?.summary) return running.call.summary
+    }
+    return null
+  }, [items])
+
+  const scrollToBottom = () => {
+    const host = scrollRef.current
+    if (!host) return
+    host.scrollTo({ top: host.scrollHeight, behavior: 'smooth' })
+    setNewCount(0)
+  }
 
   useEffect(() => {
     if (sendError) toast(`发送失败：${sendError}`, 'xCircle')
@@ -119,7 +171,16 @@ export function ChatPane({
 
   return (
     <section className={`chat-pane${threadOnly ? ' thread-only' : ''}`} id="chat-pane" aria-label="对话区">
-      <div className="chat-scroll" id="chat-scroll" ref={scrollRef}>
+      <div className="chat-scroll-wrap">
+      <div
+        className="chat-scroll"
+        id="chat-scroll"
+        ref={scrollRef}
+        onScroll={event => {
+          const host = event.currentTarget
+          if (host.scrollHeight - host.scrollTop - host.clientHeight <= 80) setNewCount(0)
+        }}
+      >
         {items.length === 0 && !sending && !trip?.days.length && (
           <div className="chat-empty">
             <span className="ce-logo">
@@ -258,13 +319,33 @@ export function ChatPane({
           </div>
         )}
 
-        {sending && (
+        {streaming?.text && (
+          <div className="msg-ai streaming-msg">
+            <span className="avatar">
+              <Icon name="sparkle" />
+            </span>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <Markdown streaming>{streaming.text}</Markdown>
+            </div>
+          </div>
+        )}
+        {stopped && !sending && (
+          <div className="system-turn-row" role="status">
+            <Icon name="stop" />
+            <span>已停止生成 · 可以继续补充指令</span>
+          </div>
+        )}
+        {sending && !streaming?.text && (
           <div className="msg-ai typing-row">
             <span className="avatar">
               <Icon name="sparkle" />
             </span>
             <div className="typing">
-              <span className="spinner spinner-sm" /> Trace 正在检索与重排…
+              <span className="spinner spinner-sm" />
+              <span>
+                {currentStep || 'Trace 正在检索与重排…'}
+                {elapsed > 0 ? ` · 已用 ${elapsed}s` : ''}
+              </span>
             </div>
           </div>
         )}
@@ -272,6 +353,12 @@ export function ChatPane({
           <FinalCard onBooking={() => openDrawer('booking')} onShare={() => onShare?.()} />
         )}
         {trip && !trip.days.length && items.length === 0 && <div style={{ height: 1 }} />}
+      </div>
+      {newCount > 0 && (
+        <button type="button" className="chat-new-pill" onClick={scrollToBottom}>
+          {newCount} 条新消息 ↓
+        </button>
+      )}
       </div>
       {!threadOnly && <Composer ref={composerRef} onSend={onSend} onSlash={onSlash} />}
     </section>

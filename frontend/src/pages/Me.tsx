@@ -15,7 +15,6 @@ import { runtime, platformLabel } from '../platform/runtime'
  */
 export function Me() {
   const navigate = useNavigate()
-  const createTrip = useListStore(s => s.createTrip)
   const theme = useUiStore(s => s.theme)
   const toggleTheme = useUiStore(s => s.toggleTheme)
   const openSettings = useUiStore(s => s.openSettings)
@@ -25,7 +24,6 @@ export function Me() {
   const [taste, setTaste] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [creating, setCreating] = useState(false)
 
   useEffect(() => {
     document.title = '我的 · Trace Planner'
@@ -93,16 +91,8 @@ export function Me() {
     }
   }
 
-  const onNewTrip = async () => {
-    setCreating(true)
-    try {
-      const id = await createTrip('未命名行程')
-      if (id) navigate(`/t/${id}`)
-      else toast('创建行程失败', 'xCircle')
-    } finally {
-      setCreating(false)
-    }
-  }
+  // 与其他入口保持一致：先问目的地，首次发送才创建行程（N3）
+  const onNewTrip = () => navigate('/new')
 
   return (
     <div className="me-page">
@@ -198,8 +188,8 @@ export function Me() {
           <div className="me-empty">
             <Icon name="compass" />
             <p>还没有旅行记录。按住下方「按住说」，一句话开始。</p>
-            <button className="btn btn-sm btn-primary" type="button" onClick={() => void onNewTrip()} disabled={creating}>
-              {creating ? '创建中…' : '新建行程'}
+            <button className="btn btn-sm btn-primary" type="button" onClick={onNewTrip}>
+              新建行程
             </button>
           </div>
         ) : (

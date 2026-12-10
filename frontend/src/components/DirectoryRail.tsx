@@ -49,10 +49,10 @@ export function DirectoryRail() {
   if (!trip || !summary) return null
 
   return (
-    <aside className="dir-rail" aria-label="行程目录">
+    <aside className="dir-rail" aria-label="行程">
       <div className="dir-head">
         <span className="dir-head-icon"><Icon name="panelRight" /></span>
-        <span className="dir-head-title">行程目录</span>
+        <span className="dir-head-title">行程</span>
       </div>
 
       <div className="dir-scroll">

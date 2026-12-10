@@ -53,6 +53,30 @@ export function dayColorVar(dayIndex: number): string {
   return `var(--day-${((dayIndex - 1) % 12) + 1})`
 }
 
+/** 读取设计 token 的当前计算值（地图 SDK / SVG 不能直接消费 CSS 变量）。 */
+export function cssVarColor(name: string, fallback = '#8E8E93'): string {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return fallback
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+  return value || fallback
+}
+
+/** 天编号 → 当前主题下 --day-N 的实际颜色值。 */
+export function dayColor(dayIndex: number): string {
+  return cssVarColor(`--day-${((dayIndex - 1) % 12) + 1}`)
+}
+
+/** 线路类型 → 当前主题下 --line-* 的实际颜色值。 */
+export function lineColor(mode: string): string {
+  const map: Record<string, string> = {
+    city: '--line-city',
+    flight: '--line-flight',
+    train: '--line-train',
+    self_drive: '--line-drive',
+    drive: '--line-drive',
+  }
+  return cssVarColor(map[mode] || '--line-city')
+}
+
 export function nowHM(): string {
   const d = new Date()
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`

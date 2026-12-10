@@ -23,7 +23,7 @@ interface Props {
 
 const MODES = [
   { mode: 'chat' as const, label: '对话', icon: 'chat' },
-  { mode: 'both' as const, label: '行程书', icon: 'panelRight' },
+  { mode: 'both' as const, label: '行程', icon: 'panelRight' },
   { mode: 'map' as const, label: '地图', icon: 'map' },
 ]
 
@@ -32,6 +32,9 @@ export function Topbar({ readonly, onExport, onMobileMenu, menuButtonRef }: Prop
   const onChatPage = useLocation().pathname.endsWith('/chat')
   const trip = useTripStore(s => s.trip)
   const derived = useTripStore(s => s.derived)
+  const syncFailed = useTripStore(s => s.syncFailed)
+  const syncFailCount = useTripStore(s => s.syncFailCount)
+  const sync = useTripStore(s => s.sync)
   const config = useAppStore(s => s.config)
   const model = useUiStore(s => s.model)
   const setModel = useUiStore(s => s.setModel)
@@ -167,6 +170,17 @@ export function Topbar({ readonly, onExport, onMobileMenu, menuButtonRef }: Prop
         )}
         <span className="trip-subtitle">{subtitle(trip)}</span>
       </div>
+
+      {syncFailed && !readonly && (
+        <button
+          className="sync-failed-pill"
+          type="button"
+          onClick={() => void sync()}
+          title="本地/服务端可能不一致，点击重试同步"
+        >
+          <Icon name="warn" /> 未同步{syncFailCount > 1 ? ` ×${syncFailCount}` : ''} · 重试
+        </button>
+      )}
 
       {trip.days.length === 0 && (trip.spotCandidates?.length || 0) > 0 && (
         <div className={`trip-progress spot-stage${trip.spotsConfirmed ? ' done' : ''}`} title="S1.5 景点确认">

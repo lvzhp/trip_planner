@@ -9,6 +9,9 @@ GET /trips/{id}/events?after_seq=N is the reconnect/replay endpoint (docs §6.5)
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
+import secrets
 import uuid
 from datetime import datetime, timezone
 from typing import Any
@@ -184,6 +187,40 @@ def _attach_segments(events: list[SseEvent], trip: Trip) -> list[SseEvent]:
     return out
 
 
+def _edit_secret(request: Request) -> str:
+    """写接口签名密钥；未配置时进程内生成一次（多实例需显式配置）。"""
+    settings = request.app.state.settings
+    secret = getattr(settings, "share_secret", "") or ""
+    if secret:
+        return secret
+    if not getattr(request.app.state, "edit_secret", None):
+        request.app.state.edit_secret = secrets.token_urlsafe(32)
+    return request.app.state.edit_secret
+
+
+def _edit_token(request: Request, trip_id: str) -> str:
+    return hmac.new(_edit_secret(request).encode(), trip_id.encode(), hashlib.sha256).hexdigest()
+
+
+def _require_edit_token(request: Request, trip_id: str) -> None:
+    """PATCH 等写接口至少要求 trip-scoped token，分享页拿不到它（H5）。"""
+    supplied = request.headers.get("x-trip-edit-token", "")
+    if not supplied or not hmac.compare_digest(supplied, _edit_token(request, trip_id)):
+        raise HTTPException(403, "缺少或无效的行程编辑凭证")
+
+
+def _share_trip(trip: Trip) -> dict[str, Any]:
+    """只读分享视图的字段白名单（H5）：剥掉过程记忆与个人约束。"""
+    data = trip.model_dump(mode="json")
+    for key in ("decision_log", "revision_log"):
+        data.pop(key, None)
+    constraints = data.get("constraints")
+    if isinstance(constraints, dict):
+        for key in ("origin", "budget", "assumptions", "diet", "must_avoid", "vehicle"):
+            constraints.pop(key, None)
+    return data
+
+
 async def _detail(request: Request, trip: Trip, *, readonly: bool = False) -> dict[str, Any]:
     settings = request.app.state.settings
     derived = validate_and_derive(trip, _today(settings))
@@ -194,18 +231,23 @@ async def _detail(request: Request, trip: Trip, *, readonly: bool = False) -> di
         # 分享页隐私（docs/07 §10）：qa 回合是行程主人的个人消费性提问，
         # 对看行程的人没价值，却暴露行为习惯 —— 过滤掉，只保留 plan 侧。
         events = _strip_qa_events(events)
+        # 原始 reasoning / thinking 也属于过程记忆，分享页不下发（H5）
+        events = [e for e in events if e.type != EventType.THINKING]
     events = _attach_segments(events, trip)
     meta = await db.get_trip_meta(trip.trip_id) or {}
-    return to_camel(
-        {
-            "trip": trip.model_dump(mode="json"),
-            "derived": derived.model_dump(mode="json"),
-            "events": [e.model_dump(mode="json") for e in events],
-            "route_legs": await _route_legs(db, trip),
-            "last_seq": int(meta.get("last_seq") or 0),
-            "readonly": readonly,
-        }
-    )
+    payload: dict[str, Any] = {
+        # 只读视图走字段白名单，不再整份 trip + decision_log 下发（H5）
+        "trip": _share_trip(trip) if readonly else trip.model_dump(mode="json"),
+        "derived": derived.model_dump(mode="json"),
+        "events": [e.model_dump(mode="json") for e in events],
+        "route_legs": await _route_legs(db, trip),
+        "last_seq": int(meta.get("last_seq") or 0),
+        "readonly": readonly,
+    }
+    if not readonly:
+        # 编辑凭证只发给可编辑视图；分享链接拿不到（H5）
+        payload["edit_token"] = _edit_token(request, trip.trip_id)
+    return to_camel(payload)
 
 
 def _strip_qa_events(events: list[SseEvent]) -> list[SseEvent]:
@@ -407,6 +449,7 @@ async def get_trip(request: Request, trip_id: str):
 
 @router.patch("/trips/{trip_id}")
 async def rename_trip(request: Request, trip_id: str, body: RenameTripRequest):
+    _require_edit_token(request, trip_id)
     db = _db(request)
     trip = await db.get_trip(trip_id)
     if trip is None:
@@ -668,7 +711,11 @@ async def post_message(request: Request, trip_id: str, body: ChatRequest):
         yield ": connected\n\n"
         try:
             async for event in stream:
-                if event.type == EventType.MESSAGE and (event.payload or {}).get("role") == "assistant":
+                if (
+                    event.type == EventType.MESSAGE
+                    and (event.payload or {}).get("role") == "assistant"
+                    and not (event.payload or {}).get("partial")
+                ):
                     latest = await db.get_trip(trip_id)
                     payload = attach_segments(event.payload, latest)
                     if payload is not event.payload:

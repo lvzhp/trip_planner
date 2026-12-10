@@ -599,6 +599,8 @@ export interface TripDetail {
   routeLegs?: RouteLeg[]
   lastSeq: number
   readonly: boolean
+  /** 可编辑视图下发的 trip-scoped 凭证；分享视图没有（H5） */
+  editToken?: string
 }
 
 export interface TripSummary {

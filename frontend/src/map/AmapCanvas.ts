@@ -7,7 +7,7 @@ import AMapLoader from '@amap/amap-jsapi-loader'
 import type {
   DayStatus, CandidatePlace, DiffEntry, FlightDetail, MapLayers, RouteLeg, SavedPlace, Stop, Trip } from '../types'
 import type { MapController } from './controller'
-import { shortName } from '../lib/format'
+import { dayColor, lineColor, shortName } from '../lib/format'
 import { placeIcon } from '../lib/placeMeta'
 import { prefersReducedMotion } from '../lib/useMediaQuery'
 import { clusterCandidates, firstLocated } from './layers/candidates'
@@ -20,21 +20,6 @@ interface AmapOptions {
   onBlankClick?: () => void
   onCandidateClick?: (poiId: string) => void
   onCandidateAdd?: (poiId: string) => void
-}
-
-const DAY_COLORS: Record<number, string> = {
-  1: 'hsl(152,55%,33%)',
-  2: 'hsl(200,62%,42%)',
-  3: 'hsl(262,52%,50%)',
-  4: 'hsl(326,55%,46%)',
-  5: 'hsl(14,68%,48%)',
-  6: 'hsl(40,78%,42%)',
-  7: 'hsl(76,52%,36%)',
-  8: 'hsl(110,45%,36%)',
-  9: 'hsl(172,52%,34%)',
-  10: 'hsl(216,58%,46%)',
-  11: 'hsl(284,46%,48%)',
-  12: 'hsl(344,58%,46%)',
 }
 
 interface MapStop extends Stop {
@@ -105,6 +90,8 @@ export class AmapCanvas implements MapController {
       this.map?.setMapStyle?.(
         document.documentElement.dataset.theme === 'dark' ? 'amap://styles/dark' : 'amap://styles/normal',
       )
+      // token 颜色随主题变化，marker 与折线必须一起重绘（H14）
+      this._refreshThemeColors()
     })
     this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
     if (this.pendingTrip) {
@@ -179,19 +166,36 @@ export class AmapCanvas implements MapController {
   }
 
   private _clearAll() {
-    this.map.clearMap()
+    // Dev StrictMode 会双挂载：第二遍可能拿到已销毁 / 还没装好 overlay 管理器的
+    // map 实例，此时 clearMap() 内部会读 undefined（M2）。守卫 + 兜底捕获。
+    if (!this.map || this.destroyed) return
+    try {
+      this.map.clearMap()
+    } catch {
+      /* map 已销毁或尚未就绪：忽略这一次清理，后续 setTrip 会重建 */
+    }
     this.markers.clear()
     this.overlaysByDay.clear()
     this.waypoints = []
   }
 
+  /** 主题切换后按新 token 重绘 marker 与当天路线。 */
+  private _refreshThemeColors() {
+    if (!this.map) return
+    for (const stop of this.stops) this._marker(stop)
+    for (const dayIndex of new Set(this.stops.map(stop => stop.dayIndex))) this._renderDayRoutes(dayIndex)
+    this._applyRouteLabelVisibility()
+  }
+
   private _rebuildDay(dayIndex: number) {
+    if (!this.map) return
     for (const overlay of this.overlaysByDay.get(dayIndex) || []) this.map.remove(overlay)
     this.overlaysByDay.set(dayIndex, [])
     this._renderDay(dayIndex)
   }
 
   private _renderDay(dayIndex: number) {
+    if (!this.map) return
     const stops = this.stops.filter(s => s.dayIndex === dayIndex).sort((a, b) => a.seq - b.seq)
     for (const stop of stops) this._marker(stop)
     this._renderDayRoutes(dayIndex)
@@ -228,10 +232,10 @@ export class AmapCanvas implements MapController {
   }
 
   private _marker(stop: MapStop) {
-    if (!stop.poi.lng || !stop.poi.lat) return
+    if (!this.map || !this.AMap || !stop.poi.lng || !stop.poi.lat) return
     const existing = this.markers.get(stop.stopId)
     if (existing) this.map.remove(existing)
-    const color = DAY_COLORS[((stop.dayIndex - 1) % 12) + 1]
+    const color = dayColor(stop.dayIndex)
     const status = stop.dayStatus || this.dayStatus.get(stop.dayIndex) || 'confirmed'
     const content = document.createElement('div')
     content.className = `amap-pin-wrap status-${status}`
@@ -296,18 +300,19 @@ export class AmapCanvas implements MapController {
         meta = prevLong.transitDetail
       }
     }
+    // 颜色必须与图例同源：读 --line-* token，主题切换时由 themeObserver 重绘（H14）
     const lineStyle: Record<string, { color: string; dash: number[] | null }> = {
-      city: { color: '#64748B', dash: null },
-      flight: { color: '#6366F1', dash: [10, 8] },
-      train: { color: '#C2410C', dash: [8, 7] },
-      self_drive: { color: '#1D6F5C', dash: [12, 5, 2, 5] },
+      city: { color: lineColor('city'), dash: null },
+      flight: { color: lineColor('flight'), dash: [10, 8] },
+      train: { color: lineColor('train'), dash: [8, 7] },
+      self_drive: { color: lineColor('self_drive'), dash: [12, 5, 2, 5] },
     }
     const style = lineStyle[mode] || lineStyle.city
     // 真实道路几何：沿道路画实线 + 白色描边（不再两点一线/虚线）
     const geometry = this.routePolyline.get(`${a.stopId}__${b.stopId}`)
     if (geometry && mode !== 'flight' && mode !== 'train') {
       const roadMode = meta?.mode === 'walk' ? 'walk' : meta?.mode === 'transit' ? 'transit' : 'drive'
-      const roadColor = roadMode === 'drive' ? '#1D6F5C' : '#2563EB'
+      const roadColor = roadMode === 'drive' ? lineColor('drive') : lineColor(roadMode === 'transit' ? 'train' : 'city')
       const roadDash = roadMode === 'walk' ? [4, 6] : roadMode === 'transit' ? [10, 6] : null
       const legData = this.routeLegsById.get(`${a.stopId}__${b.stopId}`)
       const overlays: any[] = []
@@ -461,7 +466,7 @@ export class AmapCanvas implements MapController {
     const curve = this.AMap.BezierCurve
       ? new this.AMap.BezierCurve({
           path: [from, mid, to],
-          strokeColor: '#6366F1',
+          strokeColor: lineColor('flight'),
           strokeWeight: 2.5,
           strokeStyle: 'dashed',
           strokeDasharray: [10, 8],
@@ -470,7 +475,7 @@ export class AmapCanvas implements MapController {
         })
       : new this.AMap.Polyline({
           path: [from, to],
-          strokeColor: '#6366F1',
+          strokeColor: lineColor('flight'),
           strokeWeight: 2.5,
           strokeStyle: 'dashed',
           zIndex: 18,
@@ -491,7 +496,7 @@ export class AmapCanvas implements MapController {
             const circle = new this.AMap.CircleMarker({
               center: [wp.lng, wp.lat],
               radius: 4,
-              strokeColor: '#1D6F5C',
+              strokeColor: lineColor('drive'),
               strokeWeight: 2,
               fillColor: '#FFFFFF',
               fillOpacity: 1,
@@ -944,15 +949,19 @@ export class AmapCanvas implements MapController {
     this.bottomInset = Math.max(0, px)
   }
 
-  destroy() {
+  destroy(clearContainer = true) {
     this.destroyed = true
     this.themeObserver?.disconnect()
     this.themeObserver = null
     this.candidateMarkers = []
     this.savedMarkers = []
-    this.map?.destroy?.()
+    try {
+      this.map?.destroy?.()
+    } catch {
+      /* map 可能已被 StrictMode 的另一次挂载销毁 */
+    }
     this.map = null
-    this.container.innerHTML = ''
+    if (clearContainer) this.container.innerHTML = ''
   }
 }
 

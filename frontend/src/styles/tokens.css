@@ -122,6 +122,7 @@
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --ease-apple: cubic-bezier(0.2, 0, 0, 1);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-expand: cubic-bezier(0.16, 0.84, 0.3, 1);
 
   /* ---- 材质（Apple 玻璃） ---- */
   --glass-bg: rgba(255, 255, 255, 0.72);
@@ -137,6 +138,10 @@
   --topbar-h: 56px;
   --split-min: 320px;
   --panel-w: 384px;
+  /* 吸顶日头高度：滚动定位要让出它，否则首卡会被盖住（M7） */
+  --day-head-h: 111px;
+  /* 移动端底部 sheet 收起后露出的高度（把手高度） */
+  --sheet-peek: 64px;
 }
 
 /* ============ 深色主题（独立配色，非简单反色） ============ */
@@ -195,6 +200,15 @@
 [data-density="cozy"] {
   --density-card-pad: 16px 18px;
   --density-card-gap: 12px;
+}
+
+/* 主题切换的一帧抑制（H8）：避免全站颜色渐变造成短暂不可读 */
+.theme-switching,
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+  animation: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

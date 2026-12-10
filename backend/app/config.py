@@ -61,6 +61,9 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5180,http://localhost:5180,"
         "capacitor://localhost,https://localhost"
     )
+    #: 写接口的 trip-scoped token 签名密钥（H5）。留空时进程内自动生成一个
+    #: 随机值；多实例部署请显式配置，否则滚动重启会让旧 token 失效。
+    share_secret: str = ""
 
     # ---- 高德 ------------------------------------------------------------
     amap_web_key: str = ""

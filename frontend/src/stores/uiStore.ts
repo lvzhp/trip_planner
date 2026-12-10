@@ -63,6 +63,29 @@ function themeColor(theme: 'light' | 'dark'): string {
   return theme === 'dark' ? '#0E1418' : '#1D6F5C'
 }
 
+let themeRaf = 0
+
+/**
+ * 主题切换必须抑制过渡（H8）：否则全站颜色会渐变约 200ms，
+ * 前 60ms 标题与卡片对比度低到不可读。先挂 .theme-switching，
+ * 强制样式 flush，等新配色完成一帧绘制后再摘掉。
+ */
+function applyTheme(theme: 'light' | 'dark') {
+  const root = document.documentElement
+  root.classList.add('theme-switching')
+  root.setAttribute('data-theme', theme)
+  syncThemeColor(themeColor(theme))
+  // 强制浏览器在过渡被禁用的状态下计算新颜色
+  void getComputedStyle(document.body).color
+  if (themeRaf) cancelAnimationFrame(themeRaf)
+  themeRaf = requestAnimationFrame(() => {
+    themeRaf = requestAnimationFrame(() => {
+      root.classList.remove('theme-switching')
+      themeRaf = 0
+    })
+  })
+}
+
 export const SPLIT_PRESETS = { chat: 58, balanced: 40, map: 26 } as const
 export type SplitPreset = keyof typeof SPLIT_PRESETS
 
@@ -205,7 +228,8 @@ export const useUiStore = create<UiState>((set, get) => ({
   mapDay: 1,
   pendingPrompt: null,
   pendingPromptTripId: null,
-  panelCollapsed: read('panelCollapsed', (typeof window !== 'undefined' && window.innerWidth >= 1280) ? false : true),
+  // 断点来自内容：地图 + 384 面板 + 对话在约 1120px 才能并排不挤（L3）
+  panelCollapsed: read('panelCollapsed', (typeof window !== 'undefined' && window.innerWidth >= 1120) ? false : true),
   composerContext: [],
   composerPlaceholder: '对整个行程说话，或用「改这里」定位到某个节点…',
   composerFocusNonce: 0,
@@ -244,15 +268,13 @@ export const useUiStore = create<UiState>((set, get) => ({
   threadsOpen: false,
 
   setTheme: theme => {
-    document.documentElement.setAttribute('data-theme', theme)
-    syncThemeColor(themeColor(theme))
+    applyTheme(theme)
     write('theme', theme)
     set({ theme })
   },
   toggleTheme: () => {
     const next = get().theme === 'dark' ? 'light' : 'dark'
-    document.documentElement.setAttribute('data-theme', next)
-    syncThemeColor(themeColor(next))
+    applyTheme(next)
     write('theme', next)
     set({ theme: next })
   },

@@ -259,10 +259,10 @@ body {
 .day-stats .st-cap { font-size: 10px; color: var(--text-faint); }
 .day-cards {
   padding: 14px 28px 112px;
-  gap: 8px;
+  gap: var(--density-card-gap);
 }
 .act-card {
-  padding: 15px 16px;
+  padding: var(--density-card-pad);
   border: 0;
   border-radius: var(--r-lg);
   background: var(--surface);
@@ -530,7 +530,7 @@ body {
   .plan-doc-col .day-head, .mobile-plan-doc .day-head { padding: 18px 16px 10px; }
   .day-head-top .dh-title { font-size: 22px; }
   .day-cards { padding: 12px 14px 96px; gap: 7px; }
-  .act-card { padding: 13px 13px; border-radius: 14px; }
+  .act-card { padding: var(--density-card-pad); border-radius: var(--r-6); }
   .act-title { font-size: 15px; }
   .plan-doc-col .panel-scroll { padding-bottom: 92px; }
   .mobile-plan-command { padding: 8px 14px calc(12px + var(--safe-bottom)); }
@@ -642,4 +642,19 @@ body {
   .topbar-modes { width: 136px; }
   .topbar-modes button span { display: none; }
   .topbar-modes button .od-icon { --od-icon-size: 17px; }
+}
+
+/* 320px 日标题只剩 23% 可见：窄屏换行并回到 token 字号（H20）。
+   桌面 24px 是初始外观的刻意选择，这里只在窄屏覆盖。 */
+@media (max-width: 480px) {
+  .day-head-top { flex-wrap: wrap; }
+  .day-head-top .dh-title {
+    flex: 1 0 100%;
+    font-size: var(--fs-16);
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
 }

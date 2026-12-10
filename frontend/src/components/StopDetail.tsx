@@ -169,7 +169,17 @@ export function StopDetail({ stop, day, activityId, mobile, readonly, onClose, o
           <span className="sd-name" title={selectedActivity?.title || stop.poi.name}>
             {selectedActivity ? selectedActivity.title : shortName(stop.poi.name)}
           </span>
-          <span className="sd-sub">
+          <span
+            className="sd-sub"
+            title={[
+              selectedActivity ? `📍 ${shortName(stop.poi.name)}` : '',
+              `Day ${day.dayIndex}`,
+              stop.poi.city || '',
+              stop.poi.address || '',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          >
             {selectedActivity ? `📍 ${shortName(stop.poi.name)} · ` : ''}
             Day {day.dayIndex}
             {stop.poi.city ? ` · ${stop.poi.city}` : ''}

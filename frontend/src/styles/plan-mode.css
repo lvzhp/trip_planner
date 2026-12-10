@@ -648,6 +648,14 @@ body.col-resizing .map-canvas { pointer-events: none; }
   scrollbar-width: none;
 }
 .cds-days::-webkit-scrollbar { display: none; }
+/* 窄屏下 day tabs 会横向溢出：尾部渐隐作为可滚线索，而不是静默藏掉（M9） */
+@media (max-width: 480px) {
+  .cds-days {
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
+    scroll-padding-inline-end: 28px;
+  }
+}
 .cds-day {
   flex: 0 0 auto;
   min-width: 64px;

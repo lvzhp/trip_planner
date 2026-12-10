@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { memo, useEffect, useId, useRef, useState } from 'react'
 import type {
   AskUser,
   AskUserAnswer,
@@ -41,7 +41,7 @@ export function UserMessage({ item }: { item: ChatUserItem }) {
   )
 }
 
-export function AssistantMessage({ item }: { item: ChatAssistantItem }) {
+export const AssistantMessage = memo(function AssistantMessage({ item }: { item: ChatAssistantItem }) {
   const trip = useTripStore(s => s.trip)
   const derived = useTripStore(s => s.derived)
   const openDrawer = useUiStore(s => s.openDrawer)
@@ -63,7 +63,7 @@ export function AssistantMessage({ item }: { item: ChatAssistantItem }) {
       </div>
     </div>
   )
-}
+})
 
 export function ToolGroup({ group }: { group: ChatToolGroup }) {
   const running = group.items.some(i => !i.result)
@@ -146,6 +146,16 @@ export function ToolGroup({ group }: { group: ChatToolGroup }) {
   )
 }
 
+/** 工具失败的人类可读摘要，避免把一坨 JSON 直接丢给用户（M14）。 */
+function describeToolFailure(data: any): string {
+  const error = String(data?.error || data?.reason || 'failed')
+  const missing = data?.missing ? ` · 缺少 ${data.missing}` : ''
+  if (error === 'not_configured') return `这项能力还没接入${missing}`
+  if (error === 'timeout') return '请求超时，稍后可以重试'
+  if (error === 'rate_limited') return '调用太频繁，稍后再试'
+  return `这次没成功（${error}）${missing}`
+}
+
 function ToolItemView({ item }: { item: ChatToolItem }) {
   const [expanded, setExpanded] = useState(false)
   const sending = useTripStore(s => s.sending)
@@ -180,6 +190,10 @@ function ToolItemView({ item }: { item: ChatToolItem }) {
           <div className="ti-result">{item.result.summary}</div>
         )}
         {item.result?.error && <div className="ti-result">{item.result.error.message || item.result.error}</div>}
+        {json && !item.result?.error && (data as any)?.ok === false && (
+          // 结构化摘要优先：JSON 只在「查看结果」里展开（M14）
+          <div className="ti-result">{describeToolFailure(data)}</div>
+        )}
         {item.result?.cached && <span className="ti-cached">复用缓存</span>}
         {refreshable && (
           <button
@@ -295,15 +309,42 @@ function ResearchDigest({ results, turnId }: { results: any[]; turnId?: string }
                       {finding.kind === 'fact' ? '事实' : finding.kind === 'experience' ? '经验' : '线索'}
                     </span>
                     <span className="rd-claim">{finding.claim}</span>
-                    {finding.evidence?.[0]?.url ? (
-                      <a
-                        href={finding.evidence[0].url}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                        onClick={e => e.stopPropagation()}
-                      >
-                        出处
-                      </a>
+                    {finding.evidence?.length ? (
+                      // 证据不能只留第一条：全部列出，超过 3 条折叠（M15）
+                      finding.evidence.length <= 3 ? (
+                        <span className="rd-links">
+                          {finding.evidence.map((ev: any, evIndex: number) =>
+                            ev?.url ? (
+                              <a
+                                key={evIndex}
+                                href={ev.url}
+                                target="_blank"
+                                rel="noreferrer noopener"
+                                onClick={e => e.stopPropagation()}
+                              >
+                                出处{evIndex ? evIndex + 1 : ''}
+                              </a>
+                            ) : null,
+                          )}
+                        </span>
+                      ) : (
+                        <details className="rd-links-more">
+                          <summary>出处 ×{finding.evidence.length}</summary>
+                          {finding.evidence.map((ev: any, evIndex: number) =>
+                            ev?.url ? (
+                              <a
+                                key={evIndex}
+                                href={ev.url}
+                                target="_blank"
+                                rel="noreferrer noopener"
+                                onClick={e => e.stopPropagation()}
+                              >
+                                出处{evIndex + 1}
+                              </a>
+                            ) : null,
+                          )}
+                        </details>
+                      )
                     ) : null}
                   </li>
                 ))}

@@ -253,7 +253,9 @@ body.list-page {
   gap: var(--sp-2h);
   padding: var(--sp-6) var(--sp-3);
   max-width: 430px;
-  margin: 8vh auto 0;
+  /* 320×560 下 8vh 的自动外边距会把标题推出视口；改为从顶部起排（H18） */
+  margin-block-start: var(--sp-4);
+  margin-inline: auto;
 }
 .chat-empty .ce-logo {
   width: 42px;
@@ -433,6 +435,69 @@ body.panel-collapsed .map-controls-tr {
   color: var(--text-faint);
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+.legend-title.legend-sub {
+  margin-top: var(--sp-1);
+  font-size: 9px;
+  opacity: 0.9;
+}
+
+/* 首屏骨架（M1）：形状匹配真实的地图 + 行程卡，而不是白屏转圈 */
+.wb-first-skeleton {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  padding: var(--sp-3);
+  gap: var(--sp-3);
+}
+.wbfs-map {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--fs-13);
+}
+.wbfs-panel {
+  flex: 0 0 var(--panel-w);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border-radius: var(--r-lg);
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+.wbfs-day,
+.wbfs-stats i,
+.wbfs-card i {
+  display: block;
+  border-radius: var(--r-xs);
+  background: linear-gradient(90deg, var(--surface), var(--surface-2), var(--surface));
+  background-size: 200% 100%;
+  animation: skeleton-shimmer var(--dur-shimmer) linear infinite;
+}
+.wbfs-day { height: 34px; width: 62%; }
+.wbfs-stats { display: flex; gap: var(--sp-2); }
+.wbfs-stats i { flex: 1; height: 16px; }
+.wbfs-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1h);
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+}
+.wbfs-card i:first-child { height: 16px; width: 48%; }
+.wbfs-card i:nth-child(2) { height: 12px; width: 82%; }
+.wbfs-card i:nth-child(3) { height: 12px; width: 66%; }
+@media (max-width: 767px) {
+  .wb-first-skeleton { flex-direction: column; padding: 0; gap: 0; }
+  .wbfs-map { flex: 1 1 45%; border-radius: 0; }
+  .wbfs-panel { flex: 1 1 55%; border-radius: var(--r-xl) var(--r-xl) 0 0; border-bottom: 0; }
 }
 
 /* map skeleton */
@@ -621,7 +686,7 @@ body.panel-collapsed .map-controls-tr {
   }
   .trip-panel.collapsed {
     height: 85%;
-    transform: translateY(calc(100% - 64px));
+    transform: translateY(calc(100% - var(--sheet-peek)));
   }
   .trip-panel.half {
     height: 50%;
@@ -723,6 +788,19 @@ body.panel-collapsed .map-controls-tr {
 .day-head-top .dh-edit-rhythm {
   margin-left: auto;
   flex: none;
+}
+/* 窄屏日标题换行，而不是只露 23%（H20）。DOM 顺序不变，不用 order。 */
+@media (max-width: 480px) {
+  .day-head-top { flex-wrap: wrap; }
+  .day-head-top .dh-title {
+    flex: 1 0 100%;
+    font-size: var(--fs-16);
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
 }
 
 .panel-empty-planning strong {
@@ -1334,4 +1412,58 @@ body.panel-collapsed .map-controls-tr {
   border-bottom: 8px solid var(--arrow-color, #1d6f5c);
   filter: drop-shadow(0 1px 1px rgba(255, 255, 255, 0.85));
   pointer-events: none;
+}
+
+/* ---------- 新建行程（N3）：先问目的地，首次发送才创建 ---------- */
+.new-trip-page {
+  min-height: 100dvh;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+}
+.new-trip-main {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: var(--sp-6) var(--sp-4);
+}
+.new-trip-empty {
+  width: 100%;
+  max-width: 560px;
+  margin-block-start: 0;
+}
+.new-trip-composer {
+  width: 100%;
+  margin-top: var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  background: var(--bg);
+}
+.new-trip-composer textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 76px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--fs-14);
+  line-height: 1.55;
+}
+.new-trip-composer textarea::placeholder { color: var(--text-faint); }
+.new-trip-composer .btn { align-self: flex-end; }
+.new-trip-note {
+  margin: 0;
+  font-size: var(--fs-11);
+  color: var(--text-faint);
+}
+@media (max-width: 420px) {
+  .new-trip-main { padding: var(--sp-3) var(--sp-2); }
+  .new-trip-empty { padding: var(--sp-3); }
 }

@@ -16,7 +16,7 @@ import type {
   TransitDetail,
   Trip,
 } from '../types'
-import { dayColorVar, fmtHM, shortName, timeDiff } from '../lib/format'
+import { cssVarColor, dayColor, dayColorVar, fmtHM, shortName, timeDiff } from '../lib/format'
 import { placeIcon } from '../lib/placeMeta'
 import { clusterCandidates, firstLocated } from './layers/candidates'
 import { legLabel } from './layers/routeLabel'
@@ -1069,8 +1069,8 @@ export class MapCanvas {
     })
   }
 
-  destroy() {
-    this.container.innerHTML = ''
+  destroy(clearContainer = true) {
+    if (clearContainer) this.container.innerHTML = ''
   }
 }
 
@@ -1086,13 +1086,17 @@ export function renderThumbSvg(points: [number, number][], dayColors: string[]):
   const H2 = 150
   const px = (lng: number) => ((lng - minLng) / (maxLng - minLng)) * W2
   const py = (lat: number) => H2 - ((lat - minLat) / (maxLat - minLat)) * H2
-  let html = `<rect width="${W2}" height="${H2}" fill="#EDF1F4"/>`
-  html += `<path d="M0,${H2 * 0.62} Q${W2 * 0.3},${H2 * 0.5} ${W2 * 0.55},${H2 * 0.66} T${W2},${H2 * 0.58} V${H2} H0 Z" fill="#E4EAE3"/>`
+  // 缩略图必须跟随主题：直接读 token，暗色下不再出现白底（M16）
+  const bg = cssVarColor('--surface-2', '#EDF1F4')
+  const land = cssVarColor('--surface', '#E4EAE3')
+  const route = cssVarColor('--line-drive', '#1D6F5C')
+  let html = `<rect width="${W2}" height="${H2}" fill="${bg}"/>`
+  html += `<path d="M0,${H2 * 0.62} Q${W2 * 0.3},${H2 * 0.5} ${W2 * 0.55},${H2 * 0.66} T${W2},${H2 * 0.58} V${H2} H0 Z" fill="${land}"/>`
   const d = points.map((p, i) => `${i ? 'L' : 'M'}${px(p[0]).toFixed(1)},${py(p[1]).toFixed(1)}`).join(' ')
-  html += `<path d="${d}" fill="none" stroke="#1D6F5C" stroke-width="2" stroke-dasharray="7 4" stroke-linecap="round" opacity=".8"/>`
+  html += `<path d="${d}" fill="none" stroke="${route}" stroke-width="2" stroke-dasharray="7 4" stroke-linecap="round" opacity=".8"/>`
   points.forEach((p, i) => {
-    const color = dayColors[Math.min(i, dayColors.length - 1)] || '#1D6F5C'
-    html += `<circle cx="${px(p[0]).toFixed(1)}" cy="${py(p[1]).toFixed(1)}" r="4.5" fill="${color}" stroke="#fff" stroke-width="1.6"/>`
+    const color = dayColors[Math.min(i, dayColors.length - 1)] || dayColor(i + 1)
+    html += `<circle cx="${px(p[0]).toFixed(1)}" cy="${py(p[1]).toFixed(1)}" r="4.5" fill="${color}" stroke="${cssVarColor('--bg', '#fff')}" stroke-width="1.6"/>`
   })
   return html
 }

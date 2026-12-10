@@ -31,6 +31,8 @@ interface Props {
 export function MapPane({ mapRef, onMarkerClick, onBlankClick, compact = false, rightInset, children }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const initializedFor = useRef<string | null>(null)
+  /** StrictMode 双挂载代际：旧 create 只能在不清容器的前提下销毁自己 */
+  const mapGen = useRef(0)
   const lastDiffNonce = useRef(0)
   const lastVersion = useRef<number | null>(null)
   const [ready, setReady] = useState(0)
@@ -76,6 +78,8 @@ export function MapPane({ mapRef, onMarkerClick, onBlankClick, compact = false, 
     let disposed = false
     let controller: MapController | null = null
     const host = hostRef.current
+    const myGen = ++mapGen.current
+    const stale = () => disposed || mapGen.current !== myGen
 
     const markerClick = (stopId: string) => {
       const found = findStop(useTripStore.getState().trip, stopId)
@@ -136,6 +140,7 @@ export function MapPane({ mapRef, onMarkerClick, onBlankClick, compact = false, 
     const makeLeaflet = async (): Promise<MapController | null> => {
       try {
         const { LeafletCanvas } = await import('../map/LeafletCanvas')
+        if (stale()) return null
         return new LeafletCanvas(host, {
           onMarkerClick: markerClick,
           onBlankClick: blankClick,
@@ -171,6 +176,8 @@ export function MapPane({ mapRef, onMarkerClick, onBlankClick, compact = false, 
       if (provider === 'amap' && key) {
         try {
           const { AmapCanvas } = await import('../map/AmapCanvas')
+          // 动态 import 期间可能已被 StrictMode 清理：此时不要构造第二张地图
+          if (stale()) return
           const amap = new AmapCanvas(host, {
             key,
             securityCode: config?.amapJsSecurityCode,
@@ -180,8 +187,9 @@ export function MapPane({ mapRef, onMarkerClick, onBlankClick, compact = false, 
             onCandidateAdd: candidateAdd,
           })
           await amap.ready
-          if (disposed) {
-            amap.destroy()
+          if (stale()) {
+            // 不能清空共享容器：新的挂载可能已经在这里建好了地图
+            amap.destroy(false)
             return
           }
           controller = amap
@@ -190,15 +198,18 @@ export function MapPane({ mapRef, onMarkerClick, onBlankClick, compact = false, 
           toast('高德地图加载失败，已切换到 OpenStreetMap', 'info')
         }
       }
+      if (stale()) return
       if (!controller && (provider === 'leaflet' || provider === 'amap')) {
         controller = await makeLeaflet()
+        if (stale()) return
         if (!controller) toast('真实地图加载失败，已切换到离线画布', 'info')
       }
+      if (stale()) return
       if (!controller) {
         controller = makeSvg()
       }
-      if (disposed) {
-        controller.destroy()
+      if (stale()) {
+        controller.destroy(false)
         return
       }
       controller.setRightInset(0)
@@ -210,6 +221,7 @@ export function MapPane({ mapRef, onMarkerClick, onBlankClick, compact = false, 
     void create()
     return () => {
       disposed = true
+      mapGen.current += 1
       if (mapRef.current === controller) mapRef.current = null
       controller?.destroy()
     }
@@ -455,11 +467,26 @@ export function MapPane({ mapRef, onMarkerClick, onBlankClick, compact = false, 
           </svg>
           <span>行程</span>
         </div>
+        {/* 线路颜色与实际画线同源：--line-city / flight / train / drive（H14） */}
+        <div className="legend-title legend-sub">线路</div>
         <div className="legend-row">
-          <svg width="30" height="10" aria-hidden="true"><line x1="2" y1="5" x2="28" y2="5" stroke="var(--line-drive)" strokeWidth="3" strokeLinecap="round" /></svg>
-          <span>路线</span>
+          <svg width="30" height="10" aria-hidden="true"><line x1="2" y1="5" x2="28" y2="5" stroke="var(--line-city)" strokeWidth="3" strokeLinecap="round" /></svg>
+          <span>市内</span>
         </div>
-        {/* 天状态三色（progressive-plan 04 §2） */}
+        <div className="legend-row">
+          <svg width="30" height="10" aria-hidden="true"><line x1="2" y1="5" x2="28" y2="5" stroke="var(--line-flight)" strokeWidth="3" strokeDasharray="6 4" strokeLinecap="round" /></svg>
+          <span>航班</span>
+        </div>
+        <div className="legend-row">
+          <svg width="30" height="10" aria-hidden="true"><line x1="2" y1="5" x2="28" y2="5" stroke="var(--line-train)" strokeWidth="3" strokeDasharray="6 4" strokeLinecap="round" /></svg>
+          <span>火车</span>
+        </div>
+        <div className="legend-row">
+          <svg width="30" height="10" aria-hidden="true"><line x1="2" y1="5" x2="28" y2="5" stroke="var(--line-drive)" strokeWidth="3" strokeDasharray="8 4 2 4" strokeLinecap="round" /></svg>
+          <span>自驾</span>
+        </div>
+        {/* 天状态三色（progressive-plan 04 §2），与线路色分开成组 */}
+        <div className="legend-title legend-sub">天状态</div>
         <div className="legend-row legend-status">
           <svg width="30" height="10" aria-hidden="true"><line x1="2" y1="5" x2="28" y2="5" stroke="var(--success, #1D6F5C)" strokeWidth="3" strokeLinecap="round" /></svg>
           <span>已确认</span>
@@ -509,7 +536,13 @@ export function MapPane({ mapRef, onMarkerClick, onBlankClick, compact = false, 
       )}
 
       {!trip?.days.length && (
-        <div className="map-skeleton" aria-label="地图准备中" style={{ right: !panelCollapsed && !mobile ? 384 : 0 }}>
+        <div
+          className="map-skeleton"
+          aria-label="地图准备中"
+          // 只要撑满地图容器即可；不要再让位给面板——在窄分栏里
+          // paddingRight: 384 会把内容宽度压成 0（N1 的真正原因）
+          style={{ inset: 0 }}
+        >
           <div className="map-skeleton-card">
             <div className="sk-title">地图准备中</div>
             <div className="sk-sub">先回答几个问题，AI 会检索地点并绘制路线</div>

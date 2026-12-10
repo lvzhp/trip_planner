@@ -30,6 +30,13 @@ interface TripState {
   error: string | null
   sending: boolean
   sendError: string | null
+  /** 同步失败状态（H17）：失败必须有出口，不能静默当作已保存 */
+  syncFailed: boolean
+  syncFailCount: number
+  /** 用户主动停止生成：对话里给一条「已停止」系统提示（M12） */
+  stopped: boolean
+  /** 真流式 token 缓冲（H19）：只存当前回合，不写入 events */
+  streaming: { turnId: string; text: string } | null
   diffTags: Record<string, string>
   changedDays: number[]
   diffNonce: number
@@ -48,7 +55,7 @@ interface TripState {
   sync: () => Promise<void>
   adoptDetail: (detail: TripDetail) => void
   refreshLegs: () => Promise<void>
-  addPlace: (place: CandidatePlace, dayIndex: number, opts?: { silent?: boolean }) => Promise<string | null>
+  addPlace: (place: CandidatePlace, dayIndex: number, opts?: { silent?: boolean; atSeq?: number | null }) => Promise<string | null>
   removeStop: (stopId: string, opts?: { silent?: boolean }) => Promise<boolean>
   /** S1.5：从景点清单删除一个候选（已锁定会先重新打开清单） */
   removeSelectedSpot: (candidateId: string) => Promise<boolean>
@@ -125,6 +132,10 @@ export const useTripStore = create<TripState>((set, get) => ({
   error: null,
   sending: false,
   sendError: null,
+  syncFailed: false,
+  syncFailCount: 0,
+  stopped: false,
+  streaming: null,
   diffTags: {},
   changedDays: [],
   diffNonce: 0,
@@ -205,6 +216,10 @@ export const useTripStore = create<TripState>((set, get) => ({
       changedDays: [],
       sendError: null,
       sending: false,
+      syncFailed: false,
+      syncFailCount: 0,
+      stopped: false,
+      streaming: null,
       routeLegs: [],
       legsPending: null,
       legsStale: [],
@@ -242,9 +257,12 @@ export const useTripStore = create<TripState>((set, get) => ({
         events: merged,
         routeLegs: detail.routeLegs || get().routeLegs,
         lastSeq: Math.max(detail.lastSeq, fresh.lastSeq, lastSeq),
+        syncFailed: false,
+        syncFailCount: 0,
       })
     } catch {
-      /* silent sync */
+      // 同步失败不能静默：顶栏状态条给出「未同步 · 重试」，本地数据保留。
+      set(state => ({ syncFailed: true, syncFailCount: state.syncFailCount + 1 }))
     }
   },
 
@@ -297,6 +315,7 @@ export const useTripStore = create<TripState>((set, get) => ({
     try {
       const detail = await api.addStop(tripId, {
         dayIndex,
+        atSeq: opts.atSeq ?? null,
         name: place.name,
         category: place.category,
         city: place.city,
@@ -329,12 +348,15 @@ export const useTripStore = create<TripState>((set, get) => ({
     // 撤销需要被删 stop 的原始信息与所在天（删除后就取不回了）
     let removed: Stop | null = null
     let removedDayIndex = 1
+    let removedAtSeq: number | null = null
     if (trip) {
       for (const day of trip.days) {
-        const found = day.stops.find(stop => stop.stopId === stopId)
-        if (found) {
-          removed = found
+        const index = day.stops.findIndex(stop => stop.stopId === stopId)
+        if (index >= 0) {
+          removed = day.stops[index]
           removedDayIndex = day.dayIndex
+          // 撤销必须回到原位：at_seq 是 1-based 插入位置（M11）
+          removedAtSeq = index + 1
           break
         }
       }
@@ -362,7 +384,7 @@ export const useTripStore = create<TripState>((set, get) => ({
                       source: 'saved',
                     },
                     removedDayIndex,
-                    { silent: true },
+                    { silent: true, atSeq: removedAtSeq },
                   ),
               }
             : undefined,
@@ -428,11 +450,24 @@ export const useTripStore = create<TripState>((set, get) => ({
 
   applyEvent: (event, live = true) => {
     if (event.seq > 0 && get().events.some(e => e.seq === event.seq)) return
+    // 流式 token 不进 events（否则每条 token 都触发整列表重建）；只更新缓冲。
+    if (event.type === 'message' && event.payload?.partial) {
+      const turnId = event.turnId || 'turn'
+      set(state => ({
+        streaming: {
+          turnId,
+          text: (state.streaming?.turnId === turnId ? state.streaming.text : '') + (event.payload?.text || ''),
+        },
+      }))
+      return
+    }
     const nextEvents = [...get().events, event]
     const patch: Partial<TripState> = {
       events: nextEvents,
       lastSeq: Math.max(get().lastSeq, event.seq || 0),
     }
+    // 完整 assistant 消息到达：流式气泡收口，由真实消息接管
+    if (event.type === 'message' && event.payload?.role === 'assistant') patch.streaming = null
     if (live && event.type === 'plan_patch') {
       const payload = event.payload as unknown as PlanPatchPayload
       if (payload?.trip && payload?.derived) {
@@ -493,7 +528,7 @@ export const useTripStore = create<TripState>((set, get) => ({
     const { tripId, sending } = get()
     if (!tripId || sending) return
     controller = new AbortController()
-    set({ sending: true, sendError: null })
+    set({ sending: true, sendError: null, stopped: false, streaming: null })
     try {
       await streamChat(tripId, body, {
         signal: controller.signal,
@@ -501,7 +536,7 @@ export const useTripStore = create<TripState>((set, get) => ({
       })
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
-        set({ sending: false })
+        set({ sending: false, streaming: null })
         return
       }
       set({ sendError: err instanceof Error ? err.message : String(err) })
@@ -509,14 +544,16 @@ export const useTripStore = create<TripState>((set, get) => ({
       await get().sync()
     } finally {
       controller = null
-      set({ sending: false })
+      // 正常结束后以服务端完整消息为准；残留的流式缓冲一律清掉
+      set({ sending: false, streaming: null })
     }
   },
 
   stop: () => {
     controller?.abort()
     controller = null
-    set({ sending: false })
+    // 停止不是失败：给用户一条可见的「已停止」，并允许继续补充指令
+    set({ sending: false, stopped: true, streaming: null })
   },
 
   clearDiff: () => set({ diffTags: {}, changedDays: [] }),
@@ -532,6 +569,10 @@ export const useTripStore = create<TripState>((set, get) => ({
       error: null,
       sending: false,
       sendError: null,
+      syncFailed: false,
+      syncFailCount: 0,
+      stopped: false,
+      streaming: null,
       diffTags: {},
       changedDays: [],
       readonly: false,

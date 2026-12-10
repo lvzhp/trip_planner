@@ -1,6 +1,7 @@
 import { Component, type ReactNode } from 'react'
 import { BrowserRouter, HashRouter, Link, Route, Routes } from 'react-router-dom'
 import { TripList } from './pages/TripList'
+import { NewTrip } from './pages/NewTrip'
 import { Workbench } from './pages/Workbench'
 import { Spec } from './pages/Spec'
 import { Preview } from './pages/Preview'
@@ -60,6 +61,7 @@ export default function App() {
       <AppRouter>
         <Routes>
           <Route path="/" element={<TripList />} />
+          <Route path="/new" element={<NewTrip />} />
           <Route path="/t/:tripId" element={<Workbench />} />
           <Route path="/t/:tripId/chat" element={<Workbench chatOnly />} />
           <Route path="/s/:tripId" element={<Workbench readonly />} />

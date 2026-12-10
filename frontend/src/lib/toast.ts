@@ -78,20 +78,34 @@ export function toast(message: string, iconNameOrOpts: string | ToastOptions = '
   }
 }
 
-export async function copyText(text: string, okMsg = '已复制') {
+/**
+ * 复制文本。返回是否真的复制成功；失败时给出可手动复制的失败提示，
+ * 不再在 clipboard 与 execCommand 双失败后仍报「已复制」。
+ */
+export async function copyText(text: string, okMsg = '已复制'): Promise<boolean> {
+  let copied = false
   try {
     await navigator.clipboard.writeText(text)
+    copied = true
   } catch {
     const ta = document.createElement('textarea')
     ta.value = text
+    ta.setAttribute('readonly', '')
+    ta.style.position = 'fixed'
+    ta.style.opacity = '0'
     document.body.appendChild(ta)
     ta.select()
     try {
-      document.execCommand('copy')
+      copied = document.execCommand('copy') === true
     } catch {
-      /* ignore */
+      copied = false
     }
     ta.remove()
   }
-  toast(okMsg)
+  if (copied) {
+    toast(okMsg)
+  } else {
+    toast('复制失败，请长按链接手动复制', 'xCircle')
+  }
+  return copied
 }

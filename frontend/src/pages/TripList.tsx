@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useListStore } from '../stores/listStore'
 import { useAppStore } from '../stores/appStore'
@@ -6,22 +6,6 @@ import { useUiStore } from '../stores/uiStore'
 import { fmtDate, relativeTime } from '../lib/format'
 import { Icon } from '../lib/icons'
 import { renderThumbSvg } from '../map/MapCanvas'
-import { toast } from '../lib/toast'
-
-const DAY_COLORS = [
-  'hsl(152,55%,33%)',
-  'hsl(200,62%,42%)',
-  'hsl(262,52%,50%)',
-  'hsl(326,55%,46%)',
-  'hsl(14,68%,48%)',
-  'hsl(40,78%,42%)',
-  'hsl(76,52%,36%)',
-  'hsl(110,45%,36%)',
-  'hsl(172,52%,34%)',
-  'hsl(216,58%,46%)',
-  'hsl(284,46%,48%)',
-  'hsl(344,58%,46%)',
-]
 
 export function TripList() {
   const navigate = useNavigate()
@@ -29,13 +13,12 @@ export function TripList() {
   const loading = useListStore(s => s.loading)
   const error = useListStore(s => s.error)
   const fetchTrips = useListStore(s => s.fetchTrips)
-  const createTrip = useListStore(s => s.createTrip)
   const loadConfig = useAppStore(s => s.loadConfig)
   const theme = useUiStore(s => s.theme)
   const toggleTheme = useUiStore(s => s.toggleTheme)
   const openSettings = useUiStore(s => s.openSettings)
   const config = useAppStore(s => s.config)
-  const [creating, setCreating] = useState(false)
+  const creating = false
 
   useEffect(() => {
     document.body.classList.add('list-page')
@@ -45,13 +28,8 @@ export function TripList() {
     return () => document.body.classList.remove('list-page')
   }, [fetchTrips, loadConfig])
 
-  const onNew = async () => {
-    setCreating(true)
-    const id = await createTrip('未命名行程')
-    setCreating(false)
-    if (id) navigate(`/t/${id}`)
-    else toast('创建行程失败', 'xCircle')
-  }
+  // 不在这里创建 trip：先进对话式入口，首次发送才落库（N3）
+  const onNew = () => navigate('/new')
 
   return (
     <div className="trip-list-page">
@@ -81,7 +59,7 @@ export function TripList() {
       <main className="list-main">
         <div className="list-head">
           <div>
-            <h1>我的行程 <span className="count">共 {trips.length} 个行程</span></h1>
+            <h1>行程 <span className="count">共 {trips.length} 个行程</span></h1>
             <p className="list-sub">单用户本地模式 · 所有行程由服务端持有，可随时回到任意版本</p>
           </div>
           <button className="btn btn-primary" type="button" onClick={onNew} disabled={creating}>
@@ -117,7 +95,7 @@ export function TripList() {
           <div className="trip-grid">
             {trips.map(trip => {
               const points = (trip.routePoints || []) as [number, number][]
-              const thumb = points.length > 0 ? renderThumbSvg(points, DAY_COLORS) : ''
+              const thumb = points.length > 0 ? renderThumbSvg(points, []) : ''
               const confirmed = trip.confirmedDays || 0
               const total = trip.days || 0
               const complete = trip.tripStatus === 'complete'
@@ -150,9 +128,10 @@ export function TripList() {
                 <span className="chip" style={{ color: 'var(--success)' }}>
                   <Icon name="checkCircle" /> 已完成
                 </span>
-              ) : spotTotal > 0 && total === 0 ? null : (
+              ) : total > 0 || spotTotal > 0 ? (
+                // 空行程没有可校验的内容：不能无条件挂「校验通过」（M25）
                 <span className="chip"><Icon name="check" /> 校验通过</span>
-              )
+              ) : null
               const hasDest = !!(trip.dest || trip.origin)
               const hasDate = !!trip.dateStart
               const hasTransport = !!trip.transportMode

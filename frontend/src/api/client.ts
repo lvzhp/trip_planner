@@ -66,16 +66,35 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await resp.json()) as T
 }
 
+/** 可编辑视图下发的 trip-scoped 凭证，写接口带回（H5）。分享视图没有。 */
+const editTokens = new Map<string, string>()
+
+function editHeaders(id: string): Record<string, string> {
+  const token = editTokens.get(id)
+  return token ? { 'X-Trip-Edit-Token': token } : {}
+}
+
 export const api = {
   config: () => request<AppConfig>('/config'),
   health: () => request<{ status: string; database: string; demoMode: boolean }>('/health'),
   trips: () => request<{ trips: TripSummary[] }>('/trips'),
-  trip: (id: string) => request<TripDetail>(`/trips/${id}`),
+  trip: async (id: string) => {
+    const detail = await request<TripDetail>(`/trips/${id}`)
+    if (detail.editToken) editTokens.set(id, detail.editToken)
+    return detail
+  },
   share: (id: string) => request<TripDetail>(`/share/${id}`),
-  createTrip: (title?: string) =>
-    request<TripDetail>('/trips', { method: 'POST', body: JSON.stringify({ title }) }),
+  createTrip: async (title?: string) => {
+    const detail = await request<TripDetail>('/trips', { method: 'POST', body: JSON.stringify({ title }) })
+    if (detail.editToken) editTokens.set(detail.trip.tripId, detail.editToken)
+    return detail
+  },
   renameTrip: (id: string, title: string) =>
-    request<TripDetail>(`/trips/${id}`, { method: 'PATCH', body: JSON.stringify({ title }) }),
+    request<TripDetail>(`/trips/${id}`, {
+      method: 'PATCH',
+      headers: editHeaders(id),
+      body: JSON.stringify({ title }),
+    }),
   /** 骨架编辑：拖动/删除/新增/每天要求，确定性改写不过 LLM */
   updateSkeleton: (id: string, body: { days: SkeletonDayEdit[]; note?: string | null }) =>
     request<TripDetail>(`/trips/${id}/skeleton`, {

@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { useUiStore } from '../stores/uiStore'
 import { useSpeechRecognition } from '../lib/speech'
+import { useMediaQuery } from '../lib/useMediaQuery'
 import { toast } from '../lib/toast'
 import { useTripStore } from '../stores/tripStore'
 import { Icon } from '../lib/icons'
@@ -30,6 +31,27 @@ export const Composer = forwardRef<ComposerHandle | null, Props>(function Compos
   const sendError = useTripStore(s => s.sendError)
   const stop = useTripStore(s => s.stop)
   const readonly = useTripStore(s => s.readonly)
+  const narrow = useMediaQuery('(max-width: 420px)')
+  // 320px 下 23 字占位会折三行并截断：窄屏换短文案（M22）
+  const shownPlaceholder =
+    narrow && placeholder.includes('对整个行程说话') ? '说点什么，或点「改这里」…' : placeholder
+  // 首次使用给一次「发送是哪个按钮」的可见提示，之后不再打扰（M24）
+  const [showSendHint, setShowSendHint] = useState(() => {
+    try {
+      return localStorage.getItem('tp:sendHintSeen') !== '1'
+    } catch {
+      return false
+    }
+  })
+  const dismissSendHint = () => {
+    if (!showSendHint) return
+    setShowSendHint(false)
+    try {
+      localStorage.setItem('tp:sendHintSeen', '1')
+    } catch {
+      /* ignore */
+    }
+  }
 
   const speech = useSpeechRecognition({
     onFinal: chunk => {
@@ -101,6 +123,7 @@ export const Composer = forwardRef<ComposerHandle | null, Props>(function Compos
       }
     }
     lastSentRef.current = value
+    dismissSendHint()
     setText('')
     window.setTimeout(grow, 0)
     onSend(value)
@@ -132,7 +155,7 @@ export const Composer = forwardRef<ComposerHandle | null, Props>(function Compos
           ref={taRef}
           rows={pasteMode ? 6 : 1}
           value={text}
-          placeholder={placeholder}
+          placeholder={shownPlaceholder}
           disabled={sending}
           onChange={e => setText(e.target.value)}
           onKeyDown={e => {
@@ -161,6 +184,33 @@ export const Composer = forwardRef<ComposerHandle | null, Props>(function Compos
           <Icon name={sending ? 'stop' : 'send'} />
         </button>
       </div>
+      {showSendHint && !sending && (
+        <div className="composer-send-hint">
+          点右侧蓝色按钮发送（第一次提示，之后不再出现）
+        </div>
+      )}
+      {speech.interim && (
+        <div className="speech-interim" aria-live="polite">
+          <Icon name="mic" /> {speech.interim}
+        </div>
+      )}
+      {speech.error && (
+        <div className="speech-error" role="alert">
+          <Icon name="xCircle" />
+          <span>{speech.error}</span>
+          <button type="button" className="btn btn-sm" onClick={toggleMic}>
+            重试
+          </button>
+          <button type="button" className="icon-btn sm" aria-label="关闭语音提示" onClick={() => speech.setError(null)}>
+            <Icon name="x" />
+          </button>
+        </div>
+      )}
+      {sending && (
+        <div className="composer-sending-note" role="status">
+          正在生成中 · 点右侧方块可停止，停止后可继续补充指令
+        </div>
+      )}
       <div className="composer-hint">
         <button type="button" className="composer-guide-link" onClick={openGuideLinks}>
           <Icon name="quote" /> 需求 + 攻略

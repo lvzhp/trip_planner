@@ -37,6 +37,7 @@ export function ItineraryDrawer() {
   const [openDays, setOpenDays] = useState<Record<number, boolean>>({})
   const [history, setHistory] = useState<{ dayIndex: number; stopIds: string[] }[]>([])
   const [future, setFuture] = useState<{ dayIndex: number; stopIds: string[] }[]>([])
+  const [dropTarget, setDropTarget] = useState<string | null>(null)
   const dragRef = useRef<{ dayIndex: number; stopId: string } | null>(null)
 
   useEffect(() => {
@@ -93,21 +94,55 @@ export function ItineraryDrawer() {
     document.addEventListener('pointerup', up)
   }
 
-  const dropOn = async (day: Day, targetStop: Stop) => {
-    const source = dragRef.current
-    dragRef.current = null
-    if (!source || source.dayIndex !== day.dayIndex || source.stopId === targetStop.stopId) return
+  const dropOn = async (day: Day, sourceStopId: string, targetStopId: string) => {
+    if (sourceStopId === targetStopId) return
     const ids = day.stops.map(stop => stop.stopId)
-    const from = ids.indexOf(source.stopId)
-    const to = ids.indexOf(targetStop.stopId)
+    const from = ids.indexOf(sourceStopId)
+    const to = ids.indexOf(targetStopId)
     if (from < 0 || to < 0) return
     const next = [...ids]
     next.splice(from, 1)
-    next.splice(to, 0, source.stopId)
+    next.splice(to, 0, sourceStopId)
     setHistory(list => [...list, { dayIndex: day.dayIndex, stopIds: ids }])
     setFuture([])
     await reorderDay(day.dayIndex, next, { silent: true })
     toast(`Day ${day.dayIndex} 顺序已更新`, 'checkCircle')
+  }
+
+  /**
+   * 统一用 Pointer Events 实现排序（H9）：HTML5 DnD 在触屏不派发，移动端
+   * 之前只有一个画出来的把手。Pointer 与地图 / bottom sheet 共用同一套阈值。
+   */
+  const beginPointerDrag = (event: React.PointerEvent, day: Day, stop: Stop) => {
+    if (readonly) return
+    event.preventDefault()
+    event.stopPropagation()
+    const source = { dayIndex: day.dayIndex, stopId: stop.stopId }
+    dragRef.current = source
+    document.body.classList.add('reordering-stop')
+
+    const targetAt = (x: number, y: number) => {
+      const node = document.elementFromPoint(x, y)?.closest('.id-stop') as HTMLElement | null
+      if (!node) return null
+      const dayIndex = Number(node.dataset.dayIndex)
+      const stopId = node.dataset.stopId || null
+      return stopId && dayIndex === source.dayIndex ? stopId : null
+    }
+
+    const move = (ev: PointerEvent) => setDropTarget(targetAt(ev.clientX, ev.clientY))
+    const finish = (ev: PointerEvent) => {
+      document.removeEventListener('pointermove', move)
+      document.removeEventListener('pointerup', finish)
+      document.removeEventListener('pointercancel', finish)
+      document.body.classList.remove('reordering-stop')
+      const targetStopId = targetAt(ev.clientX, ev.clientY)
+      dragRef.current = null
+      setDropTarget(null)
+      if (targetStopId) void dropOn(day, source.stopId, targetStopId)
+    }
+    document.addEventListener('pointermove', move)
+    document.addEventListener('pointerup', finish)
+    document.addEventListener('pointercancel', finish)
   }
 
   const undo = async () => {
@@ -162,9 +197,24 @@ export function ItineraryDrawer() {
               title="打印行程单"
               aria-label="打印行程单"
               onClick={() => {
+                // 打印前必须把全部天展开：折叠天是条件渲染，没进 DOM 就印不出来（N2）
+                const previous = openDays
+                const all: Record<number, boolean> = {}
+                trip.days.forEach(day => {
+                  all[day.dayIndex] = true
+                })
+                setOpenDays(all)
                 document.body.classList.add('printing-itinerary')
-                window.setTimeout(() => window.print(), 60)
-                window.setTimeout(() => document.body.classList.remove('printing-itinerary'), 800)
+                // 等 React 提交 + 浏览器布局两帧后再调用打印
+                requestAnimationFrame(() =>
+                  requestAnimationFrame(() => {
+                    window.print()
+                    window.setTimeout(() => {
+                      document.body.classList.remove('printing-itinerary')
+                      setOpenDays(previous)
+                    }, 300)
+                  }),
+                )
               }}
             >
               <Icon name="download" />
@@ -250,21 +300,16 @@ export function ItineraryDrawer() {
                             />
                           )}
                           <div
-                            className={`id-stop${readonly ? '' : ' draggable'}`}
-                            draggable={!readonly}
-                            onDragStart={() => {
-                              dragRef.current = { dayIndex: day.dayIndex, stopId: stop.stopId }
-                            }}
-                            onDragOver={event => {
-                              if (readonly) return
-                              event.preventDefault()
-                            }}
-                            onDrop={event => {
-                              event.preventDefault()
-                              void dropOn(day, stop)
-                            }}
+                            className={`id-stop${readonly ? '' : ' draggable'}${dropTarget === stop.stopId ? ' drop-target' : ''}`}
+                            data-stop-id={stop.stopId}
+                            data-day-index={day.dayIndex}
                           >
-                            <span className="id-stop-handle" aria-hidden="true">
+                            <span
+                              className="id-stop-handle"
+                              aria-hidden={readonly ? true : undefined}
+                              title={readonly ? undefined : '按住拖动调整顺序'}
+                              onPointerDown={event => beginPointerDrag(event, day, stop)}
+                            >
                               <Icon name="grip" />
                             </span>
                             <span className="id-stop-seq">{index + 1}</span>

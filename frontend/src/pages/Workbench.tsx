@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { AskUserAnswer, CandidatePlace, Conflict, ContextTag, MessageSegment } from '../types'
 import { useAppStore } from '../stores/appStore'
@@ -10,7 +10,10 @@ import { Topbar } from '../components/Topbar'
 import { DirectoryRail } from '../components/DirectoryRail'
 import { ChatDrawer } from '../components/ChatDrawer'
 import { ChatDayStrip } from '../components/ChatDayStrip'
-import { AppleWorkspace } from '../components/AppleWorkspace'
+// A3 是可选外观：按需加载，避免初始外观也把整块原型打进主包（L5）
+const AppleWorkspace = lazy(() =>
+  import('../components/AppleWorkspace').then(module => ({ default: module.AppleWorkspace })),
+)
 import { ChatPane } from '../components/ChatPane'
 import { TripPanel } from '../components/TripPanel'
 import { MapPane } from '../components/MapPane'
@@ -25,6 +28,7 @@ import { Composer, type ComposerHandle } from '../components/Composer'
 import { Icon } from '../lib/icons'
 import { conflictTypeLabel } from '../lib/icons'
 import { shareCurrentTrip } from '../lib/share'
+import { exportTripBookImage } from '../lib/exportBook'
 import { notifyMiniProgramTrip, hapticTap } from '../platform/shell'
 import { runtime } from '../platform/runtime'
 import { focusFirst, onMenuKeyDown } from '../lib/a11y'
@@ -551,19 +555,11 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
    * WebView 没有下载目录，a[download] 在 iOS 与微信里都不可靠。
    */
   const onExport = async () => {
+    if (!trip) return
     const mobileSurface = mobile || runtime.isMobileShell || runtime.isWeChat
-    const target = mobileSurface
-      ? document.querySelector<HTMLElement>('.trip-panel')
-      : document.querySelector<HTMLElement>('.map-pane')
-    if (!target) return
     try {
-      const { toPng } = await import('html-to-image')
-      const dataUrl = await toPng(target, {
-        backgroundColor: theme === 'dark' ? '#0E1418' : '#FFFFFF',
-        pixelRatio: 2,
-        cacheBust: true,
-        skipFonts: true,
-      })
+      // 独立离屏行程书：全天展开、无 sticky / safe-area / 滚动容器（H3）
+      const dataUrl = await exportTripBookImage(trip)
       if (mobileSurface) {
         setExportPreview(dataUrl)
         hapticTap('medium')
@@ -571,7 +567,7 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
         return
       }
       const a = document.createElement('a')
-      a.download = `${trip?.title || '行程'}.png`
+      a.download = `${trip.title || '行程'}.png`
       a.href = dataUrl
       a.click()
       toast('长图已导出')
@@ -662,7 +658,7 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
           </button>
         )}
         <div className="menu-sep" />
-        {!showChatOnly && (
+        {!showChatOnly && !readonly && (
           <button role="menuitem" className="menu-item" type="button" onClick={() => { closeMobileMenu(); navigate(`/t/${tripId}`) }}>
             <Icon name="map" /> 回到地图
           </button>
@@ -670,12 +666,16 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
         <button role="menuitem" className="menu-item" type="button" onClick={() => { closeMobileMenu(); useUiStore.getState().openItinerary() }}>
           <Icon name="route" /> 行程文档
         </button>
-        <button role="menuitem" className="menu-item" type="button" onClick={() => { closeMobileMenu(); useUiStore.getState().openImport() }}>
-          <Icon name="download" /> 导入链接 / 截图
-        </button>
-        <button role="menuitem" className="menu-item" type="button" onClick={() => { closeMobileMenu(); useUiStore.getState().openThreads() }}>
-          <Icon name="chat" /> 同行人评论
-        </button>
+        {!readonly && (
+          <button role="menuitem" className="menu-item" type="button" onClick={() => { closeMobileMenu(); useUiStore.getState().openImport() }}>
+            <Icon name="download" /> 导入链接 / 截图
+          </button>
+        )}
+        {!readonly && (
+          <button role="menuitem" className="menu-item" type="button" onClick={() => { closeMobileMenu(); useUiStore.getState().openThreads() }}>
+            <Icon name="chat" /> 同行人评论
+          </button>
+        )}
         <button role="menuitem" className="menu-item" type="button" onClick={() => { closeMobileMenu(); openDrawer('version') }}>
           <Icon name="history" /> 版本历史
         </button>
@@ -700,12 +700,26 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
   )
 
   if (loading && !trip) {
+    // 首屏直出骨架：顶栏 + 地图占位 + 卡片骨架，不再是一整页 spinner（M1）
     return (
-      <div className="workbench">
+      <div className="workbench" aria-busy="true">
         <Topbar readonly={readonly} onExport={onExport} onMobileMenu={() => setMobileMenu(v => !v)} menuButtonRef={mobileMenuBtnRef} />
-        <div className="wb-loading">
-          <span className="spinner" />
-          <span>正在加载行程…</span>
+        <div className="wb-first-skeleton">
+          <div className="wbfs-map">
+            <span className="spinner spinner-sm" />
+            <span>地图加载中…</span>
+          </div>
+          <div className="wbfs-panel">
+            <div className="wbfs-day" />
+            <div className="wbfs-stats"><i /><i /><i /></div>
+            {[0, 1, 2].map(index => (
+              <div className="wbfs-card" key={index}>
+                <i />
+                <i />
+                <i />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     )
@@ -818,16 +832,18 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
     return (
       <div className="workbench apple-appearance">
         <Topbar readonly={readonly} onExport={onExport} onMobileMenu={() => setMobileMenu(v => !v)} menuButtonRef={mobileMenuBtnRef} />
-        <AppleWorkspace
-          readonly={readonly}
-          mobile={mobile}
-          chat={chat}
-          mapRef={mapRef}
-          onEditStop={onEditStop}
-          onEditActivity={onEditActivity}
-          onConfirmDay={onConfirmDay}
-          onOpenConflicts={() => openDrawer('conflict')}
-        />
+        <Suspense fallback={<div className="wb-loading"><span className="spinner" /><span>正在加载外观…</span></div>}>
+          <AppleWorkspace
+            readonly={readonly}
+            mobile={mobile}
+            chat={chat}
+            mapRef={mapRef}
+            onEditStop={onEditStop}
+            onEditActivity={onEditActivity}
+            onConfirmDay={onConfirmDay}
+            onOpenConflicts={() => openDrawer('conflict')}
+          />
+        </Suspense>
         <Drawers onJump={onJumpConflict} onConflictChoice={onConflictChoice} />
         <PlaceCardHost />
         <ItineraryDrawer />

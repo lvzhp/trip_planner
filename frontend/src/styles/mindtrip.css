@@ -13,6 +13,9 @@
   min-width: 0;
   /* 不设固定宽度上限：只给地图保底 360px（+ 9px 分隔条） */
   max-width: calc(100% - 372px);
+  /* 豁免说明（AGENTS.md 硬规矩 3）：flex-basis 过渡与拖拽分栏联动，
+     拖拽时由 body.splitting 置 transition:none 避免跟手延迟；
+     这是布局属性过渡的既定例外，不是普通交互态动效。 */
   transition: flex-basis var(--dur-base) var(--ease);
 }
 body.splitting #desktop-chat-slot { transition: none; }
@@ -1843,7 +1846,19 @@ body.resizing-drawer { user-select: none; cursor: col-resize; }
     background: var(--surface);
   }
 }
-.id-stop-handle { color: var(--text-faint); flex: none; padding-top: var(--sp-0); }
+.id-stop.drop-target {
+  border-color: var(--primary);
+  background: var(--primary-100);
+}
+body.reordering-stop { cursor: grabbing; user-select: none; }
+.id-stop-handle {
+  color: var(--text-faint);
+  flex: none;
+  padding-top: var(--sp-0);
+  touch-action: none;
+  cursor: grab;
+}
+.id-stop-handle:active { cursor: grabbing; }
 .id-stop-handle .od-icon { --od-icon-size: 13px; }
 .id-stop-seq {
   width: 18px;

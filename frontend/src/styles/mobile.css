@@ -133,6 +133,17 @@
   }
 }
 
+/* ---------- 地图归因/水印不能吃掉浮层手势 ----------
+   高德 .amap-mcode（备案号水印，z-index 160）实测会盖住 .trip-panel
+   的拖拽把手；logo / copyright 虽视觉可见，但同样统一压到地图层。
+   这是手势冲突优先于美观（AGENTS.md 硬规矩 4 / H1）。 */
+.map-pane .amap-logo,
+.map-pane .amap-copyright,
+.map-pane .amap-mcode,
+.map-pane .leaflet-control-attribution {
+  z-index: 1 !important;
+}
+
 /* 抽屉底部同样给抬起的麦克风留空，避免遮住最后一张卡 */
 @media (max-width: 767px) {
   .trip-panel {
@@ -140,7 +151,7 @@
   }
   /* 收起档只露出 64px：把手正好占满，避免 Day tabs 从半透明 Tab 后面透出来 */
   .trip-panel .sheet-handle {
-    min-height: 64px;
+    min-height: var(--sheet-peek);
     padding: var(--sp-3) 0 var(--sp-2);
     justify-content: center;
   }
@@ -807,4 +818,47 @@ html.keyboard-open .plan-sheet-scrim {
   .list-topbar .list-secondary {
     display: none !important;
   }
+}
+
+/* ---------- 触屏热区 ≥44px（H10）----------
+   只扩命中区，不改视觉尺寸：伪元素至少 44×44，居中覆盖控件本身。
+   相邻控件间距由各组件保证 ≥ --sp-2。 */
+@media (pointer: coarse) {
+  .ap-heart,
+  .ap-detail,
+  .ap-nav,
+  .ar-nav,
+  .act-edit-btn,
+  .dh-edit-rhythm,
+  .act-meal-entry,
+  .composer-mic,
+  .send-btn,
+  .topbar-brand,
+  .trip-title,
+  .trip-progress {
+    position: relative;
+  }
+  .ap-heart::after,
+  .ap-detail::after,
+  .ap-nav::after,
+  .ar-nav::after,
+  .act-edit-btn::after,
+  .dh-edit-rhythm::after,
+  .act-meal-entry::after,
+  .composer-mic::after,
+  .send-btn::after,
+  .topbar-brand::after,
+  .trip-title::after,
+  .trip-progress::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+    border-radius: inherit;
+  }
+  /* 相邻小按钮之间至少留 8px，避免扩大的热区互相覆盖 */
+  .act-place .ap-actions { gap: var(--sp-2); }
 }

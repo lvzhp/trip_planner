@@ -9,7 +9,10 @@ from __future__ import annotations
 import json
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Awaitable, Callable
+
+#: 流式回调：每收到一个 content delta 调一次；不得抛异常打断 provider。
+DeltaCallback = Callable[[str], Awaitable[None]]
 
 import httpx
 
@@ -44,7 +47,11 @@ class Provider(ABC):
 
     @abstractmethod
     async def chat(
-        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], model: str
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        model: str,
+        on_delta: DeltaCallback | None = None,
     ) -> ProviderResponse: ...
 
 
@@ -55,7 +62,7 @@ class MockProvider(Provider):
     id = "mock"
     display_name = "Mock"
 
-    async def chat(self, messages, tools, model):
+    async def chat(self, messages, tools, model, on_delta=None):
         last = next((m for m in reversed(messages) if m.get("role") == "user"), None)
         text = last.get("content") if last else ""
         return ProviderResponse(
@@ -80,7 +87,7 @@ class OpenAICompatibleProvider(Provider):
         self.api_key = api_key
         self.base_url = base_url.rstrip("/")
 
-    async def chat(self, messages, tools, model) -> ProviderResponse:
+    async def chat(self, messages, tools, model, on_delta=None) -> ProviderResponse:
         if not self.api_key and self.id != "custom":
             raise ProviderError(f"{self.id} 未配置 API Key", code="no_key")
         payload: dict[str, Any] = {
@@ -129,6 +136,12 @@ class OpenAICompatibleProvider(Provider):
                         delta = choice.get("delta") or {}
                         if delta.get("content"):
                             content_parts.append(delta["content"])
+                            if on_delta is not None:
+                                try:
+                                    await on_delta(delta["content"])
+                                except Exception:
+                                    # 流式回调失败不能打断整轮生成
+                                    on_delta = None
                         if delta.get("reasoning_content"):
                             reasoning_parts.append(delta["reasoning_content"])
                         for tc in delta.get("tool_calls") or []:
@@ -182,7 +195,7 @@ class AnthropicProvider(Provider):
         self.api_key = api_key
         self.base_url = base_url.rstrip("/")
 
-    async def chat(self, messages, tools, model) -> ProviderResponse:
+    async def chat(self, messages, tools, model, on_delta=None) -> ProviderResponse:
         if not self.api_key:
             raise ProviderError("Anthropic 未配置 API Key", code="no_key")
         system_parts: list[str] = []
