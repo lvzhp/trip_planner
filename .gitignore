@@ -2,8 +2,15 @@
 # Repository rule: NEVER commit .env* or *.md files.
 #   - 任何 env 文件（含 .env / .env.* / *.env / 各层目录）
 #   - 任何 markdown 文件（含 README.md / docs 笔记）
+#   - 任何部署资料（deploy/ 与入口 release.sh）：含服务器地址与运维细节
 # Enforced by .githooks/pre-commit and .githooks/pre-push.
 # ==========================================================================
+
+# --- 部署资料：永不入库 ---------------------------------------------------
+# 发布脚本只存在本地与服务器 /root/<slug>-ops（靠 release.sh sync 同步，不依赖 git）。
+# 换机器时手工带上 deploy/ 目录。
+deploy/
+release.sh
 
 # --- env files: never published -------------------------------------------
 .env

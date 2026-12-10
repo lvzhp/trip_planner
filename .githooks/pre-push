@@ -1,6 +1,6 @@
 #!/bin/sh
-# 推送前的最后一道闸：被推送的每个 ref 的树里都不允许出现 .env / *.md。
-banned='(^|/)\.env($|\.)|\.env$|\.md$'
+# 推送前的最后一道闸：被推送的每个 ref 的树里都不允许出现 .env / *.md / 部署资料。
+banned='(^|/)\.env($|\.)|\.env$|\.md$|^deploy/|^release\.sh$'
 
 status=0
 
@@ -11,7 +11,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   esac
   hits=$(git ls-tree -r --name-only "$local_sha" 2>/dev/null | grep -Ei "$banned" || true)
   if [ -n "$hits" ]; then
-    echo "✖ 推送被拒绝：$local_ref 的树里含 env / markdown 文件 →" >&2
+    echo "✖ 推送被拒绝：$local_ref 的树里含 env / markdown / 部署 文件 →" >&2
     printf '%s\n' "$hits" | sed 's/^/    - /' >&2
     status=1
   fi
