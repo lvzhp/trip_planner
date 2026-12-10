@@ -32,6 +32,10 @@ class EventType(StrEnum):
     GUIDE_FETCHED = "guide_fetched"
     #: 对话内路线预览卡（progressive-plan 06 / 07）：1–4 个路线 tab + 地图
     ROUTE_PREVIEW = "route_preview"
+    #: F6-v2：破坏性变更挂起，等用户确认（payload.pending_id / ops / reason / base_version）
+    PENDING_PATCH = "pending_patch"
+    #: 用户取消了一条挂起的破坏性变更
+    PENDING_PATCH_CANCELLED = "pending_patch_cancelled"
 
 
 class SseEvent(BaseModel):

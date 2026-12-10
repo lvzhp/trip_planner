@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type {
   CandidatePlace,
+  Conflict,
   ContextTag,
   HighlightState,
   MapLayers,
@@ -170,6 +171,9 @@ interface UiState {
   focusComposer: () => void
   setModel: (model: ModelSelection & { name?: string; providerName?: string }, explicit?: boolean) => void
   openDrawer: (drawer: DrawerKind) => void
+  /** F5：点了「检查硬伤」之后展示的冲突快照；忽略只影响本次展示 */
+  conflictCheck: Conflict[] | null
+  setConflictCheck: (conflicts: Conflict[] | null) => void
   closeDrawer: () => void
   openSettings: () => void
   closeSettings: () => void
@@ -238,6 +242,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   modelExplicit: read('modelExplicit', false),
   drawer: null,
   drawerNonce: 0,
+  conflictCheck: null,
   settingsOpen: false,
   shareGuideOpen: false,
   detailStopId: null,
@@ -352,6 +357,7 @@ export const useUiStore = create<UiState>((set, get) => ({
     set({ model, modelExplicit: explicit ? true : get().modelExplicit })
   },
   openDrawer: drawer => set(state => ({ drawer, drawerNonce: state.drawerNonce + 1 })),
+  setConflictCheck: conflicts => set({ conflictCheck: conflicts }),
   closeDrawer: () => set({ drawer: null }),
   openSettings: () => set({ settingsOpen: true }),
   closeSettings: () => set({ settingsOpen: false }),

@@ -54,9 +54,9 @@ a,
   padding-right: max(var(--sp-4), var(--safe-right));
 }
 .list-topbar {
-  padding-top: calc(10px + var(--safe-top));
-  padding-left: max(14px, var(--safe-left));
-  padding-right: max(14px, var(--safe-right));
+  padding: calc(var(--sp-2h) + var(--safe-top));
+  padding: max(var(--sp-3h), var(--safe-left));
+  padding: max(var(--sp-3h), var(--safe-right));
 }
 .trip-list-page {
   padding-bottom: var(--safe-bottom);
@@ -89,7 +89,7 @@ a,
     padding-bottom: var(--safe-bottom);
   }
   .settings-foot {
-    padding-bottom: calc(11px + var(--safe-bottom));
+    padding: calc(var(--sp-3) + var(--safe-bottom));
   }
   .sheet-handle {
     touch-action: none;
@@ -138,7 +138,7 @@ a,
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding: calc(16px + var(--safe-top)) var(--sp-4) calc(16px + var(--safe-bottom));
+  padding: calc(var(--sp-4) + var(--safe-top)) var(--sp-4) calc(var(--sp-4) + var(--safe-bottom));
   background: rgba(8, 13, 17, 0.62);
   backdrop-filter: blur(2px);
   animation: tp-fade-in var(--dur-fast) var(--ease, ease);
@@ -250,7 +250,7 @@ a,
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: calc(12px + var(--safe-top)) var(--sp-3) calc(12px + var(--safe-bottom));
+  padding: calc(var(--sp-3) + var(--safe-top)) var(--sp-3) calc(var(--sp-3) + var(--safe-bottom));
   background: rgba(8, 13, 17, 0.78);
   backdrop-filter: blur(3px);
   animation: tp-fade-in var(--dur-fast) var(--ease, ease);
@@ -295,7 +295,7 @@ a,
 }
 .ep-tip {
   flex: none;
-  padding: var(--sp-2h) var(--sp-3h) calc(10px + var(--safe-bottom));
+  padding: var(--sp-2h) var(--sp-3h) calc(var(--sp-2h) + var(--safe-bottom));
   font-size: var(--fs-12);
   color: var(--text-muted);
   text-align: center;

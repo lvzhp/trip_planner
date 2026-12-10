@@ -7,6 +7,8 @@ import { fmtDate, fmtMoney } from '../lib/format'
 import { DistanceRow } from './DistanceRow'
 import { onTabListKeyDown } from '../lib/a11y'
 import { toast } from '../lib/toast'
+import { printTripBook } from '../lib/exportBook'
+import { runtime } from '../platform/runtime'
 import type { Day, Stop } from '../types'
 
 type Tab = 'plan' | 'budget' | 'booking'
@@ -197,24 +199,11 @@ export function ItineraryDrawer() {
               title="打印行程单"
               aria-label="打印行程单"
               onClick={() => {
-                // 打印前必须把全部天展开：折叠天是条件渲染，没进 DOM 就印不出来（N2）
-                const previous = openDays
-                const all: Record<number, boolean> = {}
-                trip.days.forEach(day => {
-                  all[day.dayIndex] = true
+                // 打印与长图共用同一份离屏版式（N2）：不依赖抽屉的折叠态
+                const ok = printTripBook(trip, {
+                  shareUrl: runtime.shareUrl(`/s/${trip.tripId}`) || undefined,
                 })
-                setOpenDays(all)
-                document.body.classList.add('printing-itinerary')
-                // 等 React 提交 + 浏览器布局两帧后再调用打印
-                requestAnimationFrame(() =>
-                  requestAnimationFrame(() => {
-                    window.print()
-                    window.setTimeout(() => {
-                      document.body.classList.remove('printing-itinerary')
-                      setOpenDays(previous)
-                    }, 300)
-                  }),
-                )
+                if (!ok) toast('当前环境无法打印，可改用「导出长图」', 'xCircle')
               }}
             >
               <Icon name="download" />

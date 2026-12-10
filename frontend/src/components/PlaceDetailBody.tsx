@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { PlaceDetail, PlaceSegment } from '../types'
 import { Icon } from '../lib/icons'
 import { onTabListKeyDown } from '../lib/a11y'
+import { SourceLink } from './SourceLink'
 import {
   fmtDistance,
   fmtDuration,
@@ -388,9 +389,7 @@ export function PlaceDetailBody({
         )}
         {age != null && age > 30 && <span className="pc-stale">可能过期</span>}
         {detail.source?.url && (
-          <a href={detail.source.url} target="_blank" rel="noreferrer noopener">
-            原始页面
-          </a>
+          <SourceLink url={detail.source.url} label="原始页面" name={detail.name} className="source-link-sm" />
         )}
         <span className="pc-feedback">
           <button type="button" aria-label="有用" aria-pressed={feedback === 'up'} onClick={() => onFeedback('up')}>

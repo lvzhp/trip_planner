@@ -4,7 +4,9 @@ import { useSpeechRecognition } from '../lib/speech'
 import { useMediaQuery } from '../lib/useMediaQuery'
 import { toast } from '../lib/toast'
 import { useTripStore } from '../stores/tripStore'
+import { useAppStore } from '../stores/appStore'
 import { Icon } from '../lib/icons'
+import { resolveSendBlockReason } from '../lib/failureCopy'
 
 export interface ComposerHandle {
   focus: () => void
@@ -31,6 +33,9 @@ export const Composer = forwardRef<ComposerHandle | null, Props>(function Compos
   const sendError = useTripStore(s => s.sendError)
   const stop = useTripStore(s => s.stop)
   const readonly = useTripStore(s => s.readonly)
+  const tripId = useTripStore(s => s.tripId)
+  const derived = useTripStore(s => s.derived)
+  const clientFlags = useAppStore(s => s.clientConfig?.flags)
   const narrow = useMediaQuery('(max-width: 420px)')
   // 320px 下 23 字占位会折三行并截断：窄屏换短文案（M22）
   const shownPlaceholder =
@@ -113,7 +118,13 @@ export const Composer = forwardRef<ComposerHandle | null, Props>(function Compos
 
   const submit = () => {
     const value = text.trim()
-    if (!value || sending) return
+    // F3：按钮不置灰，点下去把「为什么现在不能发」说成人话
+    const blockReason = resolveSendBlockReason({ text: value, sending, readonly, tripId })
+    if (blockReason) {
+      toast(blockReason, 'info')
+      taRef.current?.focus()
+      return
+    }
     if (value.startsWith('/')) {
       const handled = onSlash(value.split(/\s+/)[0].toLowerCase())
       if (handled) {
@@ -128,6 +139,29 @@ export const Composer = forwardRef<ComposerHandle | null, Props>(function Compos
     window.setTimeout(grow, 0)
     onSend(value)
     if (pasteMode) setPasteMode(false)
+  }
+
+  // F5：入口是按钮，不是让用户打字；先把校验器结果摊开，再把问题交给 agent
+  const checkHardEdges = () => {
+    if (sending) {
+      toast('正在生成中，先等这一轮结束', 'info')
+      return
+    }
+    const conflicts = derived?.conflicts || []
+    useUiStore.getState().setConflictCheck(conflicts)
+    const summary = conflicts
+      .slice(0, 8)
+      .map(
+        conflict =>
+          `[${conflict.severity === 'error' ? '错误' : '警告'}] ${
+            conflict.dayIndex != null ? `Day ${conflict.dayIndex}` : '全程'
+          } · ${conflict.message}`,
+      )
+      .join('\n')
+    const content = summary
+      ? `帮我检查这份行程有没有硬伤。校验器目前发现：\n${summary}\n请按天说明影响和修复建议，不要直接改行程。`
+      : '帮我检查这份行程有没有硬伤，按天说明影响并给修复建议，不要直接改行程。'
+    onSend(content)
   }
 
   return (
@@ -147,6 +181,14 @@ export const Composer = forwardRef<ComposerHandle | null, Props>(function Compos
           <Icon name="download" /> 粘贴正文模式
           <button type="button" className="paste-mode-exit" onClick={() => setPasteMode(false)}>
             <Icon name="x" /> 退出
+          </button>
+        </div>
+      )}
+      {clientFlags?.conflictCheck !== false && (
+        <div className="composer-quickbar">
+          <button type="button" className="quick-chip" onClick={checkHardEdges} disabled={sending}>
+            <Icon name="warn" /> 检查硬伤
+            {derived?.conflicts?.length ? <span className="quick-chip-count num">{derived.conflicts.length}</span> : null}
           </button>
         </div>
       )}
@@ -181,7 +223,15 @@ export const Composer = forwardRef<ComposerHandle | null, Props>(function Compos
           title={sending ? '停止生成' : '发送'}
           onClick={() => (sending ? stop() : submit())}
         >
-          <Icon name={sending ? 'stop' : 'send'} />
+          {/* V4：发送 ↔ 停止 cross-fade，两个图标都留在 DOM 里 */}
+          <span className="send-icon-stack" aria-hidden="true">
+            <span className={`send-icon${sending ? '' : ' on'}`}>
+              <Icon name="send" />
+            </span>
+            <span className={`send-icon${sending ? ' on' : ''}`}>
+              <Icon name="stop" />
+            </span>
+          </span>
         </button>
       </div>
       {showSendHint && !sending && (

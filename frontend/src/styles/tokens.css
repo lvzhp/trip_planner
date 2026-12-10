@@ -62,7 +62,9 @@
   --lh-body: 1.55;
   --lh-tight: 1.3;
 
-  /* ---- 间距（8px 网格；紧凑档密度） ---- */
+  /* ---- 间距（8px 网格；紧凑档密度） ----
+     U8：3/5/7/11px 已吸附到本阶梯；1px（描边 / 图标光学对齐）与负 margin
+     （视觉收紧）保留字面量，属光学修正，不再造 token。 */
   --sp-0: 2px;    /* 半档：超紧凑留白（icon 间距、细缝） */
   --sp-1: 4px;
   --sp-1h: 6px;   /* 半档 */
@@ -102,7 +104,13 @@
   --r-2xl: 28px;        /* 超大圆角 / 预览壳 */
   --r-full: 999px;      /* 药丸（chip / 状态点 / 圆形） */
 
-  /* ---- 阴影三档 ---- */
+  /* ---- 阴影三档 ----
+   * 表面规则（U5）：border 表结构，shadow 表浮起。
+   * - 结构分隔 / 卡片轮廓 → border: 1px solid var(--border)
+   * - 浮起（sheet、浮层、拖拽中） → var(--shadow-md) / var(--shadow-lg)
+   * - 选中 → inset ring 或 box-shadow: inset 0 0 0 1.5px var(--primary)
+   * 三者不叠用；同一元素最多两种。
+   */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, .04), 0 0 0 .5px rgba(0, 0, 0, .04);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, .08), 0 1px 3px rgba(0, 0, 0, .06);
   --shadow-lg: 0 20px 48px rgba(0, 0, 0, .16), 0 4px 12px rgba(0, 0, 0, .08);

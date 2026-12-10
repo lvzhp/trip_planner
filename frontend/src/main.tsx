@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
 import { initThemeFromStore } from './stores/uiStore'
+import { useAppStore } from './stores/appStore'
 import { applyPlatformChrome } from './platform/runtime'
 import { initPlatformShell } from './platform/shell'
 import 'leaflet/dist/leaflet.css'
@@ -19,6 +20,8 @@ import './styles/apple-appearance.css'
 // 先标出宿主（web / app / 微信浏览器 / 小程序 web-view），避免移动端样式闪一下
 applyPlatformChrome()
 initThemeFromStore()
+// F12：文案 / 开关 / 时长从服务端拉取，失败静默用缓存
+void useAppStore.getState().loadClientConfig()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

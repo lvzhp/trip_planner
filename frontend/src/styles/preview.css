@@ -77,7 +77,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 1px;
-  padding: 7px var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
   border-radius: var(--r-md);
   color: var(--text-muted);
   text-align: left;
@@ -229,7 +229,7 @@
 .app-statusbar {
   flex: none;
   height: 44px;
-  padding: 5px var(--sp-5h) 0;
+  padding: var(--sp-1) var(--sp-5h) 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -252,7 +252,7 @@
 .app-statusbar .status-icons {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--sp-1);
 }
 .app-statusbar .sig,
 .app-statusbar .wifi,
@@ -347,7 +347,7 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--sp-1);
   height: 28px;
   padding: 0 var(--sp-2);
   border: 1px solid rgba(0, 0, 0, 0.16);
@@ -435,7 +435,7 @@
   line-height: 1.7;
 }
 .preview-notes li + li {
-  margin-top: 7px;
+  margin-top: var(--sp-2);
 }
 .preview-notes li strong {
   color: var(--text);
@@ -450,7 +450,7 @@
 }
 .preview-note-card {
   display: flex;
-  gap: 9px;
+  gap: var(--sp-2);
   align-items: flex-start;
   padding: var(--sp-3);
   border-radius: var(--r-md);
@@ -468,7 +468,7 @@
 .preview-note-card strong {
   display: block;
   color: var(--text);
-  margin-bottom: 3px;
+  margin-bottom: var(--sp-1);
 }
 .preview-note-card p {
   margin: 0;

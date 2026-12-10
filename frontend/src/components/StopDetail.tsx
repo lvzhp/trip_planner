@@ -12,6 +12,7 @@ import { Markdown } from '../lib/markdown'
 import { collectStopQa, pendingStopQa, type QaItem } from './qaModel'
 import { onTabListKeyDown } from '../lib/a11y'
 import { prefersReducedMotion } from '../lib/useMediaQuery'
+import { SourceLink } from './SourceLink'
 
 /**
  * stop 详情视图（docs/07 §5、§6）。
@@ -396,9 +397,7 @@ function OverviewTab({
                       {c.note ? <div className="ch-note">{c.note}</div> : null}
                       {c.evidenceUrl ? (
                         <div className="ch-note">
-                          <a href={c.evidenceUrl} target="_blank" rel="noreferrer">
-                            核对出处
-                          </a>
+                          <SourceLink url={c.evidenceUrl} label="核对出处" name={c.name} className="source-link-sm" />
                         </div>
                       ) : null}
                     </div>

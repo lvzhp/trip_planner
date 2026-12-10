@@ -1,6 +1,7 @@
 import { create } from 'zustand'
-import { api, streamChat, type SendMessageBody } from '../api/client'
+import { api, resumeTurn, streamChat, type SendMessageBody } from '../api/client'
 import { toast } from '../lib/toast'
+import { classifyFailure } from '../lib/failureCopy'
 import type {
   AskUserAnswer,
   CandidatePlace,
@@ -39,6 +40,8 @@ interface TripState {
   streaming: { turnId: string; text: string } | null
   diffTags: Record<string, string>
   changedDays: number[]
+  /** F6：最近一个发生写入的 live 回合；只用于回合变更确认条 */
+  changesTurnId: string | null
   diffNonce: number
   hydratedAt: number
   /** 距离行（§5）：相邻 stop 的路程。来源是服务端 route_legs + 行程派生。 */
@@ -75,6 +78,7 @@ interface TripState {
   ) => Promise<boolean>
   applyEvent: (event: SseEvent, live?: boolean) => void
   send: (body: SendMessageBody) => Promise<void>
+  resume: (turnId: string) => Promise<boolean>
   stop: () => void
   clearDiff: () => void
   reset: () => void
@@ -138,6 +142,7 @@ export const useTripStore = create<TripState>((set, get) => ({
   streaming: null,
   diffTags: {},
   changedDays: [],
+  changesTurnId: null,
   diffNonce: 0,
   hydratedAt: 0,
   routeLegs: [],
@@ -214,6 +219,7 @@ export const useTripStore = create<TripState>((set, get) => ({
       lastSeq: 0,
       diffTags: {},
       changedDays: [],
+      changesTurnId: null,
       sendError: null,
       sending: false,
       syncFailed: false,
@@ -476,6 +482,7 @@ export const useTripStore = create<TripState>((set, get) => ({
         patch.derived = payload.derived
         patch.diffTags = { ...get().diffTags, ...tags }
         patch.changedDays = days
+        patch.changesTurnId = event.turnId || null
         patch.diffNonce = get().diffNonce + 1
         const legs = legsFromPayload(payload)
         if (legs) {
@@ -528,23 +535,73 @@ export const useTripStore = create<TripState>((set, get) => ({
     const { tripId, sending } = get()
     if (!tripId || sending) return
     controller = new AbortController()
+    const signal = controller.signal
     set({ sending: true, sendError: null, stopped: false, streaming: null })
+    let sawEvent = false
+    let retried = false
     try {
-      await streamChat(tripId, body, {
-        signal: controller.signal,
-        onEvent: event => get().applyEvent(event, true),
-      })
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        set({ sending: false, streaming: null })
-        return
+      for (;;) {
+        try {
+          await streamChat(tripId, body, {
+            signal,
+            onEvent: event => {
+              sawEvent = true
+              get().applyEvent(event, true)
+            },
+          })
+          break
+        } catch (err) {
+          if (err instanceof DOMException && err.name === 'AbortError') {
+            set({ sending: false, streaming: null })
+            return
+          }
+          const kind = classifyFailure(err)
+          // F4-v3：只在「一个事件都没收到」时自动重试一次。已经跑过工具/写过
+          // 行程的回合不能重放，否则会重复执行。
+          if (!retried && !sawEvent && (kind === 'network' || kind === 'server')) {
+            retried = true
+            await new Promise(resolve => setTimeout(resolve, 700))
+            if (signal.aborted) {
+              set({ sending: false, streaming: null })
+              return
+            }
+            continue
+          }
+          set({ sendError: err instanceof Error ? err.message : String(err) })
+          // Network blip: pull missed events, then the user can retry.
+          await get().sync()
+          break
+        }
       }
-      set({ sendError: err instanceof Error ? err.message : String(err) })
-      // Network blip: pull missed events, then the user can retry.
-      await get().sync()
     } finally {
       controller = null
       // 正常结束后以服务端完整消息为准；残留的流式缓冲一律清掉
+      set({ sending: false, streaming: null })
+    }
+  },
+
+  resume: async (turnId: string) => {
+    const { tripId, sending } = get()
+    if (!tripId || sending) return false
+    controller = new AbortController()
+    const signal = controller.signal
+    set({ sending: true, sendError: null, stopped: false, streaming: null })
+    try {
+      await resumeTurn(tripId, turnId, {
+        signal,
+        onEvent: event => get().applyEvent(event, true),
+      })
+      return true
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        set({ sending: false, streaming: null })
+        return false
+      }
+      set({ sendError: err instanceof Error ? err.message : String(err) })
+      await get().sync()
+      return false
+    } finally {
+      controller = null
       set({ sending: false, streaming: null })
     }
   },
@@ -556,7 +613,7 @@ export const useTripStore = create<TripState>((set, get) => ({
     set({ sending: false, stopped: true, streaming: null })
   },
 
-  clearDiff: () => set({ diffTags: {}, changedDays: [] }),
+  clearDiff: () => set({ diffTags: {}, changedDays: [], changesTurnId: null }),
 
   reset: () =>
     set({
@@ -575,6 +632,7 @@ export const useTripStore = create<TripState>((set, get) => ({
       streaming: null,
       diffTags: {},
       changedDays: [],
+      changesTurnId: null,
       readonly: false,
       routeLegs: [],
       legsPending: null,

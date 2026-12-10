@@ -37,6 +37,10 @@ export type EventType =
   | 'guide_fetched'
   /** 对话内路线预览卡（1–4 个 tab + 小地图） */
   | 'route_preview'
+  /** F6-v2：破坏性变更挂起，等用户确认后才会出现 plan_patch */
+  | 'pending_patch'
+  /** 用户取消了挂起的破坏性变更 */
+  | 'pending_patch_cancelled'
 
 export interface PoiRef {
   name: string
@@ -577,7 +581,7 @@ export interface AskUserAnswer {
 }
 
 export interface ContextTag {
-  kind: 'stop' | 'activity' | 'day' | 'rhythm' | 'assumption' | 'conflict'
+  kind: 'stop' | 'activity' | 'day' | 'rhythm' | 'assumption' | 'conflict' | 'quote'
   id?: string | null
   label: string
   dayIndex?: number | null
@@ -662,6 +666,30 @@ export interface AppConfig {
   /** 单批攻略链接上限（后端 GUIDE_MAX_URLS；前端「参考攻略」卡跟随） */
   guideMaxUrls?: number
   readonlyShare?: boolean
+}
+
+/** F12：服务端热更新配置（只含文案 / 开关 / 时长）。 */
+export interface ClientConfig {
+  copy: {
+    emptyChatTitle?: string
+    emptyChatSub?: string
+    composerPlaceholder?: string
+    thinkingLabel?: string
+    writingLabel?: string
+    failureRetained?: string
+    [key: string]: string | undefined
+  }
+  flags: {
+    conflictCheck?: boolean
+    replayLink?: boolean
+    exportBook?: boolean
+    [key: string]: boolean | undefined
+  }
+  timings: {
+    agentHintAfterMs?: number
+    doneFlashMs?: number
+    [key: string]: number | undefined
+  }
 }
 
 export interface VersionItem {

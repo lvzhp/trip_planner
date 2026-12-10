@@ -1,4 +1,12 @@
-import { memo, useEffect, useId, useRef, useState } from 'react'
+import {
+  memo,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import type {
   AskUser,
   AskUserAnswer,
@@ -15,17 +23,93 @@ import { dayBudget, fmtDate, fmtMoney } from '../lib/format'
 import { DEPARTURE_CITIES } from '../lib/cities'
 import { SUBAGENT_ROLE_LABELS, SUBAGENT_STATUS_LABELS, subagentKey } from '../lib/subagents'
 import { RichMessage } from './RichMessage'
+import { hasToolCard, ToolResultCard } from './toolCards'
+import { MessageMenu, type MessageMenuState } from './MessageMenu'
+import { SourceLink } from './SourceLink'
+import { plainText, sentenceAtPoint } from '../lib/sentences'
+import { buildReplayUrl } from '../lib/replay'
 import { api } from '../api/client'
 import { toast } from '../lib/toast'
 import { prefersReducedMotion } from '../lib/useMediaQuery'
 import { useTripStore } from '../stores/tripStore'
 import { useUiStore } from '../stores/uiStore'
+import { useAppStore } from '../stores/appStore'
 import type { AskAnswerData, ChatUserItem, ChatAssistantItem, ChatToolGroup, ChatToolItem } from './chatModel'
 import { toolIcon } from './chatModel'
 
+/** F7：长按（480ms）/ 右键打开消息菜单；拖动或滚动超过 10px 取消。 */
+function useMessageMenu(text: string) {
+  const [menu, setMenu] = useState<MessageMenuState | null>(null)
+  const hostRef = useRef<HTMLDivElement>(null)
+  const timer = useRef<number | null>(null)
+  const origin = useRef<{ x: number; y: number } | null>(null)
+  // 长按后浏览器还会补发一次 contextmenu，800ms 内忽略，避免菜单闪两次
+  const suppressUntil = useRef(0)
+
+  const cancel = () => {
+    if (timer.current != null) {
+      window.clearTimeout(timer.current)
+      timer.current = null
+    }
+  }
+  const openAt = (x: number, y: number) => {
+    const host = hostRef.current
+    if (!host) return
+    const clean = plainText(text)
+    setMenu({ x, y, text: clean, sentence: plainText(sentenceAtPoint(host, x, y, text)) })
+    suppressUntil.current = Date.now() + 800
+  }
+
+  useEffect(() => cancel, [])
+
+  const handlers = {
+    ref: hostRef,
+    onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return
+      origin.current = { x: event.clientX, y: event.clientY }
+      cancel()
+      timer.current = window.setTimeout(() => {
+        if (origin.current) openAt(origin.current.x, origin.current.y)
+      }, 480)
+    },
+    onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (!origin.current) return
+      if (Math.hypot(event.clientX - origin.current.x, event.clientY - origin.current.y) > 10) {
+        origin.current = null
+        cancel()
+      }
+    },
+    onPointerUp: () => {
+      origin.current = null
+      cancel()
+    },
+    onPointerCancel: () => {
+      origin.current = null
+      cancel()
+    },
+    onPointerLeave: () => {
+      origin.current = null
+      cancel()
+    },
+    onContextMenu: (event: ReactMouseEvent<HTMLDivElement>) => {
+      event.preventDefault()
+      cancel()
+      origin.current = null
+      if (Date.now() < suppressUntil.current) return
+      openAt(event.clientX, event.clientY)
+    },
+  }
+
+  return { menu, close: () => setMenu(null), handlers }
+}
+
 export function UserMessage({ item }: { item: ChatUserItem }) {
+  const tripId = useTripStore(s => s.tripId)
+  const readonly = useTripStore(s => s.readonly)
+  const replayEnabled = useAppStore(s => s.clientConfig?.flags.replayLink !== false)
+  const { menu, close, handlers } = useMessageMenu(item.text)
   return (
-    <div className="msg-user">
+    <div className="msg-user" data-seq={item.event.seq}>
       {item.contextTags.length > 0 && (
         <div className="ctx-chips">
           {item.contextTags.map((c: any, i: number) => (
@@ -35,8 +119,22 @@ export function UserMessage({ item }: { item: ChatUserItem }) {
           ))}
         </div>
       )}
-      <div className="bubble">{item.text}</div>
+      <div className="bubble" {...handlers}>
+        {item.text}
+      </div>
       <span className="msg-time">{item.at || ''}</span>
+      {menu && (
+        <MessageMenu
+          state={menu}
+          onClose={close}
+          canQuote={!readonly}
+          replayUrl={
+            replayEnabled && tripId && item.event.turnId
+              ? buildReplayUrl(tripId, item.event.turnId, item.event.seq)
+              : null
+          }
+        />
+      )}
     </div>
   )
 }
@@ -44,26 +142,79 @@ export function UserMessage({ item }: { item: ChatUserItem }) {
 export const AssistantMessage = memo(function AssistantMessage({ item }: { item: ChatAssistantItem }) {
   const trip = useTripStore(s => s.trip)
   const derived = useTripStore(s => s.derived)
+  const tripId = useTripStore(s => s.tripId)
+  const readonly = useTripStore(s => s.readonly)
   const openDrawer = useUiStore(s => s.openDrawer)
+  const replayEnabled = useAppStore(s => s.clientConfig?.flags.replayLink !== false)
+  const { menu, close, handlers } = useMessageMenu(item.text)
   // 只在「刚到达」的消息上做水墨晕开：历史消息在首屏一次性渲染，不该集体动
   const stamp = item.event.createdAt ? Date.parse(item.event.createdAt) : 0
   const inkIn = stamp > 0 && Date.now() - stamp < 20000
   // progressive 行程不再渲染老的「行程就绪」大卡：确认物是当天行程卡
   const showReady = item.card === 'ready' && trip?.planFlow !== 'progressive'
   return (
-    <div className={`msg-ai${item.error ? ' msg-error' : ''}${inkIn ? ' ink-in' : ''}`}>
+    <div
+      className={`msg-ai${item.error ? ' msg-error' : ''}${inkIn ? ' ink-in' : ''}`}
+      data-seq={item.event.seq}
+    >
       <span className="avatar">
         <Icon name={item.error ? 'xCircle' : 'sparkle'} />
       </span>
       <div style={{ minWidth: 0, flex: 1 }}>
-        <RichMessage segments={item.segments} fallback={item.text} />
+        <div {...handlers}>
+          <RichMessage segments={item.segments} fallback={item.text} />
+        </div>
         {showReady && trip && derived && <ReadyCard trip={trip} derived={derived} onBooking={() => openDrawer('booking')} />}
         {showReady && trip && <Assumptions items={trip.constraints.assumptions || []} />}
         {item.at && <div className="msg-time">Trace · {item.at}</div>}
       </div>
+      {menu && (
+        <MessageMenu
+          state={menu}
+          onClose={close}
+          canQuote={!readonly}
+          replayUrl={
+            replayEnabled && tripId && item.event.turnId
+              ? buildReplayUrl(tripId, item.event.turnId, item.event.seq)
+              : null
+          }
+        />
+      )}
     </div>
   )
 })
+
+const TOOL_RUN_LABELS: Record<string, string> = {
+  search_poi: '地点检索',
+  plan_route: '路线计算',
+  web_search: '网页检索',
+  get_weather: '天气',
+  opening_hours_lookup: '营业时间',
+  fetch_page: '网页读取',
+  place_detail: '地点详情',
+  recall_research: '知识库检索',
+}
+
+/** 同一工具连续调用合并计数（U3）：只报告最长的一串，避免噪声。 */
+function sameToolRun(items: ChatToolItem[]): string | null {
+  let bestTool = ''
+  let bestCount = 0
+  let runTool = ''
+  let runCount = 0
+  for (const item of items) {
+    if (item.call.tool === runTool) runCount += 1
+    else {
+      runTool = item.call.tool
+      runCount = 1
+    }
+    if (runCount > bestCount) {
+      bestCount = runCount
+      bestTool = runTool
+    }
+  }
+  if (bestCount < 2) return null
+  return `${TOOL_RUN_LABELS[bestTool] || bestTool} ×${bestCount}`
+}
 
 export function ToolGroup({ group }: { group: ChatToolGroup }) {
   const running = group.items.some(i => !i.result)
@@ -75,6 +226,7 @@ export function ToolGroup({ group }: { group: ChatToolGroup }) {
       : [],
   )
   const hasResearch = researchTasks.length > 0
+  const runLabel = sameToolRun(group.items)
   // 子 Agent 调研是用户要能看见的过程记录：跑完也保持展开，不要自动收起
   const [open, setOpen] = useState(running || hasResearch)
   const [thinkingOpen, setThinkingOpen] = useState(false)
@@ -122,6 +274,7 @@ export function ToolGroup({ group }: { group: ChatToolGroup }) {
             {failedCount ? `${failedCount}/${group.items.length} 失败` : `${group.items.length} 项`}
           </span>
         )}
+        {!hasResearch && runLabel && <span className="tg-run">{runLabel}</span>}
         {running && elapsed >= 3 && (
           <span className="tg-elapsed" title="单个工具的超时上限可在设置 → 规划里调整（默认 120 秒）">
             {elapsed}s{elapsed >= 20 ? ' · 仍在等待' : ''}
@@ -132,8 +285,10 @@ export function ToolGroup({ group }: { group: ChatToolGroup }) {
       <div className="tool-group-body">
         {group.thinking && (
           <div className="thinking-row">
+            {/* F2：默认不展示原始 CoT，只留一个折叠入口；工具摘要时间线才是主线 */}
             <button type="button" className="thinking-toggle" onClick={() => setThinkingOpen(v => !v)}>
-              <Icon name={thinkingOpen ? 'caretDown' : 'caretRight'} /> 思考过程
+              <Icon name={thinkingOpen ? 'caretDown' : 'caretRight'} /> 查看推理细节
+              {running && elapsed > 0 && <span className="thinking-elapsed num">已琢磨 {elapsed}s</span>}
             </button>
             {thinkingOpen && <div className="thinking-text">{group.thinking}</div>}
           </div>
@@ -174,7 +329,16 @@ function ToolItemView({ item }: { item: ChatToolItem }) {
     void useTripStore.getState().send({ content })
   }
   const json = data ? JSON.stringify(data, null, 2) : null
+  // F1：结果摘要才是「查到了什么」；进行时文案（正在搜索…）在完成后不再展示
+  const title = item.result
+    ? item.result.summary || item.call.tool
+    : item.call.summary || item.call.tool
   const research = item.call.tool === 'dispatch_research' ? data?.results : null
+  // U3：注册过的工具渲染结果卡；未注册的走 summary + 原始 JSON 兜底
+  const card =
+    item.result?.ok !== false && hasToolCard(item.call.tool) ? (
+      <ToolResultCard tool={item.call.tool} data={data} />
+    ) : null
   const pendingResearch =
     item.call.tool === 'dispatch_research' && !item.result
       ? (Array.isArray(item.call.args?.tasks) ? (item.call.args.tasks as any[]) : [])
@@ -185,10 +349,7 @@ function ToolItemView({ item }: { item: ChatToolItem }) {
         {status === 'running' ? <span className="spinner spinner-sm" /> : <Icon name={status === 'failed' ? 'xCircle' : toolIcon(item.call.tool)} />}
       </span>
       <div className="ti-main">
-        <div className="ti-title">{item.call.summary || item.call.tool}</div>
-        {item.result?.summary && !Array.isArray(research) && (
-          <div className="ti-result">{item.result.summary}</div>
-        )}
+        <div className="ti-title">{title}</div>
         {item.result?.error && <div className="ti-result">{item.result.error.message || item.result.error}</div>}
         {json && !item.result?.error && (data as any)?.ok === false && (
           // 结构化摘要优先：JSON 只在「查看结果」里展开（M14）
@@ -207,23 +368,30 @@ function ToolItemView({ item }: { item: ChatToolItem }) {
         )}
         {pendingResearch.length > 0 && <PendingResearch tasks={pendingResearch} turnId={item.turnId} />}
         {Array.isArray(research) && research.length > 0 && <ResearchDigest results={research} turnId={item.turnId} />}
-        {json && (
-          <>
-            <button
-              type="button"
-              className="ti-expand"
-              onClick={e => {
-                e.stopPropagation()
-                setExpanded(v => !v)
-              }}
-            >
-              <Icon name={expanded ? 'caretDown' : 'caretRight'} /> {expanded ? '收起' : '查看结果'}
-            </button>
-            <pre className="ti-json" style={{ display: expanded ? 'block' : undefined }}>
-              {json}
-            </pre>
-          </>
-        )}
+        {card}
+        {json &&
+          (card ? (
+            <details className="ti-raw">
+              <summary className="ti-expand">原始数据</summary>
+              <pre className="ti-json ti-json-details">{json}</pre>
+            </details>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="ti-expand"
+                onClick={e => {
+                  e.stopPropagation()
+                  setExpanded(v => !v)
+                }}
+              >
+                <Icon name={expanded ? 'caretDown' : 'caretRight'} /> {expanded ? '收起' : '查看结果'}
+              </button>
+              <pre className="ti-json" style={{ display: expanded ? 'block' : undefined }}>
+                {json}
+              </pre>
+            </>
+          ))}
       </div>
     </div>
   )
@@ -315,15 +483,12 @@ function ResearchDigest({ results, turnId }: { results: any[]; turnId?: string }
                         <span className="rd-links">
                           {finding.evidence.map((ev: any, evIndex: number) =>
                             ev?.url ? (
-                              <a
+                              <SourceLink
                                 key={evIndex}
-                                href={ev.url}
-                                target="_blank"
-                                rel="noreferrer noopener"
-                                onClick={e => e.stopPropagation()}
-                              >
-                                出处{evIndex ? evIndex + 1 : ''}
-                              </a>
+                                url={ev.url}
+                                label={`出处${evIndex ? evIndex + 1 : ''}`}
+                                className="source-link-sm"
+                              />
                             ) : null,
                           )}
                         </span>
@@ -332,15 +497,12 @@ function ResearchDigest({ results, turnId }: { results: any[]; turnId?: string }
                           <summary>出处 ×{finding.evidence.length}</summary>
                           {finding.evidence.map((ev: any, evIndex: number) =>
                             ev?.url ? (
-                              <a
+                              <SourceLink
                                 key={evIndex}
-                                href={ev.url}
-                                target="_blank"
-                                rel="noreferrer noopener"
-                                onClick={e => e.stopPropagation()}
-                              >
-                                出处{evIndex + 1}
-                              </a>
+                                url={ev.url}
+                                label={`出处${evIndex + 1}`}
+                                className="source-link-sm"
+                              />
                             ) : null,
                           )}
                         </details>
@@ -362,8 +524,9 @@ export function ThinkingNote({ text }: { text: string }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="thinking-note">
+      {/* F2：模型原始推理默认收起，避免英文/重复内容占据对话主线 */}
       <button type="button" className="thinking-toggle" onClick={() => setOpen(v => !v)}>
-        <Icon name={open ? 'caretDown' : 'caretRight'} /> Trace 的思考
+        <Icon name={open ? 'caretDown' : 'caretRight'} /> 查看推理细节
       </button>
       {open && <div className="thinking-text">{text}</div>}
     </div>

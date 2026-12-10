@@ -60,6 +60,26 @@ export function TripPanel({
   const scrollRef = useRef<HTMLDivElement>(null)
   const [sheetDrag, setSheetDrag] = useState(0)
   const sheetDragRef = useRef({ moved: false })
+  // V7：首次进入给一次 4px 上浮提示，让「把手可拖」被看见；之后不再打扰
+  const [sheetHint, setSheetHint] = useState(false)
+  useEffect(() => {
+    if (!mobile || docMode) return
+    try {
+      if (localStorage.getItem('tp:sheetHintSeen') === '1') return
+    } catch {
+      return
+    }
+    setSheetHint(true)
+    const id = window.setTimeout(() => {
+      setSheetHint(false)
+      try {
+        localStorage.setItem('tp:sheetHintSeen', '1')
+      } catch {
+        /* ignore */
+      }
+    }, 1400)
+    return () => window.clearTimeout(id)
+  }, [mobile, docMode])
 
   /** 底部抽屉拖拽：拖动跟手，松手吸附到 0/1/2 档；轻点仍循环切档。 */
   const onSheetPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -194,7 +214,7 @@ export function TripPanel({
 
   return (
     <aside
-      className={`trip-panel${sheetClass}${sheetDrag !== 0 ? ' dragging' : ''}`}
+      className={`trip-panel${sheetClass}${sheetDrag !== 0 ? ' dragging' : ''}${sheetHint ? ' sheet-hint' : ''}`}
       id="trip-panel"
       aria-label={docMode ? '行程书正文' : '行程卡片面板'}
       style={docMode ? undefined : sheetDragStyle}
@@ -228,7 +248,13 @@ export function TripPanel({
         >
           <span className="handle-bar" />
           <span className="handle-summary">
-            <strong>Day {day?.dayIndex || 1}</strong> · {day?.theme || '暂无安排'} · {day?.stops.length || 0} 站 · v{trip.version}
+            {sheetDrag !== 0 ? (
+              '松手展开'
+            ) : (
+              <>
+                <strong>Day {day?.dayIndex || 1}</strong> · {day?.theme || '暂无安排'} · {day?.stops.length || 0} 站 · v{trip.version}
+              </>
+            )}
           </span>
         </div>
       )}

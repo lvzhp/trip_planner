@@ -24,6 +24,43 @@ export function stabilizePartialMarkdown(text: string): string {
 }
 
 /**
+ * 把流式文本切成块（段落 / 列表 / 表格 / 代码块）。
+ * 代码围栏内部的空行不切；块之间靠空行分隔。
+ */
+export function splitMarkdownBlocks(input: string): { text: string; complete: boolean }[] {
+  const blocks: string[] = []
+  let buf = ''
+  let fence: string | null = null
+  const lines = input.split('\n')
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index]
+    const fenceMatch = line.match(/^\s*(```|~~~)/)
+    if (fenceMatch) {
+      if (fence === fenceMatch[1]) fence = null
+      else if (!fence) fence = fenceMatch[1]
+    }
+    buf += (index ? '\n' : '') + line
+    if (!fence && line.trim() === '' && index < lines.length - 1) {
+      const rest = lines.slice(index + 1)
+      if (rest.some(restLine => restLine.trim())) {
+        const candidate = buf.replace(/\s+$/, '')
+        if (candidate.trim()) blocks.push(candidate)
+        buf = ''
+      }
+    }
+  }
+  if (buf.trim()) blocks.push(buf)
+  // 末尾有空行 = 最后一块已经写完；否则最后一块仍在增长
+  const lastComplete = /\n\s*\n$/.test(input)
+  const out: { text: string; complete: boolean }[] = []
+  blocks.forEach((block, index) => {
+    const isLast = index === blocks.length - 1
+    out.push({ text: block, complete: isLast ? lastComplete : true })
+  })
+  return out
+}
+
+/**
  * markdown 解析是高频路径：长会话里每条新事件都会重渲染整个列表，
  * 这里用 memo 阻断同文本的重复解析（M18）。
  */
@@ -46,6 +83,41 @@ export const Markdown = memo(function Markdown({
     </div>
   )
 })
+
+/**
+ * 已完成块只解析一次；流式时只有最后一块随 token 变化（V2）。
+ * 每块淡入用 --dur-fast，不做逐字打字机。
+ */
+const MarkdownBlock = memo(function MarkdownBlock({
+  text,
+  partial,
+}: {
+  text: string
+  partial: boolean
+}) {
+  const body = useMemo(
+    () => (partial ? stabilizePartialMarkdown(text) : text),
+    [text, partial],
+  )
+  return (
+    <div className="md-block">
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+        {body}
+      </ReactMarkdown>
+    </div>
+  )
+})
+
+export function StreamingMarkdown({ text }: { text: string }) {
+  const blocks = useMemo(() => splitMarkdownBlocks(text), [text])
+  return (
+    <div className="md-body md-streaming">
+      {blocks.map((block, index) => (
+        <MarkdownBlock key={index} text={block.text} partial={!block.complete} />
+      ))}
+    </div>
+  )
+}
 
 export const markdownComponents = {
   a: ({ children: c, href }: any) => (

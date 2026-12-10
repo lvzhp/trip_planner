@@ -1435,7 +1435,12 @@ class ToolRegistry:
                 ok=True,
                 tool=name,
                 data={"source": origin, "results": [p.model_dump(mode="json") for p in pois]},
-                summary=f'搜索「{keyword}」· {len(pois)} 条结果',
+                # 结果摘要说「查到了什么」，关键词已在 tool_call 的进行时摘要里，不重复（F1）
+                summary=(
+                    f"找到 {len(pois)} 个地点"
+                    if pois
+                    else f"没有找到「{keyword}」的地点"
+                ),
                 source_refs=[p.source_ref for p in pois],
             )
 
@@ -1467,7 +1472,7 @@ class ToolRegistry:
                 ok=True,
                 tool=name,
                 data={"source": origin, **route.model_dump(mode="json")},
-                summary=f"路径规划 · {route.minutes} 分钟 / {route.distance_km} 公里（{mode_label}）{toll_part}",
+                summary=f"{from_poi} → {to_poi}：{route.distance_km:g} km · {route.minutes} 分钟（{mode_label}）{toll_part}",
                 source_refs=[route.source_ref],
             )
 
@@ -1482,7 +1487,7 @@ class ToolRegistry:
                 ok=True,
                 tool=name,
                 data={"source": "mock", **result.model_dump(mode="json")},
-                summary=f"搜索「{query}」· {len(result.results)} 条结果",
+                summary=f"检索「{query}」· {len(result.results)} 条来源",
                 source_refs=[result.source_ref],
             )
 
@@ -1500,7 +1505,10 @@ class ToolRegistry:
                     **page,
                     "source_ref": ref,
                 },
-                summary=f"取回 {url} · {len(page.get('content') or '')} 字",
+                summary=(
+                    f"读取来源 · {url.split('//', 1)[-1].split('/', 1)[0]}"
+                    f"（{len(page.get('content') or '')} 字）"
+                ),
                 source_refs=[ref],
             )
 
@@ -1519,7 +1527,10 @@ class ToolRegistry:
                 ok=True,
                 tool=name,
                 data={"source": origin, **weather.model_dump(mode="json")},
-                summary=f"天气 · {weather.city} {weather.date or ''} {weather.summary} {weather.low}~{weather.high}°C",
+                summary=(
+                    f"{weather.city} {weather.date or '当天'} {weather.summary}，"
+                    f"{weather.low}–{weather.high}℃"
+                ),
                 source_refs=[weather.source_ref],
             )
 
@@ -1664,6 +1675,9 @@ class ToolRegistry:
             outcome = self._composite_outcome(name, data)
             if outcome.ok:
                 outcome.data["amap_business_time"] = amap_text
+                # 单个地点的营业时间核实：比通用的「已核实」更能说明查了什么（F1）
+                if outcome.data.get("status") == EvidenceStatus.VERIFIED.value:
+                    outcome.summary = f"已核实「{poi}」的营业时间"
             return outcome
 
         if name == ToolName.SOCIAL_DIGEST:
@@ -1813,7 +1827,7 @@ class ToolRegistry:
             ok=True,
             tool=ToolName.WEB_SEARCH,
             data=data,
-            summary=f"搜索「{query}」· {len(data['results'])} 条结果"
+            summary=f"搜索「{query}」· {len(data['results'])} 条来源"
             + (f" · {len(errors)} 个源失败" if errors else ""),
             source_refs=[ref, *refs],
         )

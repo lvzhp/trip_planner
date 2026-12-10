@@ -22,11 +22,15 @@ async def publish_patch(
     ops: list[dict[str, Any]],
     reason: str | None,
     model: str = "rest",
+    pending_id: str | None = None,
 ) -> dict[str, Any]:
     """把一次写出成并发的 `plan_patch` + `route` 事件，返回 patch payload。"""
     assert result.trip is not None
     trip = result.trip
     payload = plans.patch_payload(result, ops, reason)
+    if pending_id:
+        # F6-v2：回放时用它把「已确认」对回挂起的确认卡，卡片据此收起
+        payload["pending_id"] = pending_id
     turn_id = await db.create_turn(trip.trip_id, model)
     seq = await db.reserve_seq(trip.trip_id)
     event = SseEvent(

@@ -6,6 +6,7 @@ import { useTripStore } from '../stores/tripStore'
 import { useUiStore } from '../stores/uiStore'
 import { useMediaQuery } from '../lib/useMediaQuery'
 import { toast } from '../lib/toast'
+import { classifyFailureCode, failureCopyForCode } from '../lib/failureCopy'
 import { Topbar } from '../components/Topbar'
 import { DirectoryRail } from '../components/DirectoryRail'
 import { ChatDrawer } from '../components/ChatDrawer'
@@ -556,10 +557,16 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
    */
   const onExport = async () => {
     if (!trip) return
+    if (useAppStore.getState().clientConfig?.flags.exportBook === false) {
+      toast('导出长图已由服务端配置关闭', 'info')
+      return
+    }
     const mobileSurface = mobile || runtime.isMobileShell || runtime.isWeChat
     try {
       // 独立离屏行程书：全天展开、无 sticky / safe-area / 滚动容器（H3）
-      const dataUrl = await exportTripBookImage(trip)
+      const dataUrl = await exportTripBookImage(trip, {
+        shareUrl: runtime.shareUrl(`/s/${trip.tripId}`) || undefined,
+      })
       if (mobileSurface) {
         setExportPreview(dataUrl)
         hapticTap('medium')
@@ -572,7 +579,9 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
       a.click()
       toast('长图已导出')
     } catch (err) {
-      toast(err instanceof Error ? err.message : '导出失败，可尝试截图分享', 'xCircle')
+      console.error('[export] 长图生成失败', err)
+      const copy = failureCopyForCode(classifyFailureCode(err))
+      toast(`${copy.title} · ${copy.next}`, 'xCircle')
     }
   }
 

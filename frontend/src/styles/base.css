@@ -78,10 +78,36 @@ h1, h2, h3, h4, h5, h6 { margin: 0; font-weight: 600; line-height: 1.35; }
 p { margin: 0 0 var(--sp-2); }
 p:last-child { margin-bottom: 0; }
 
-/* 时间、价格、里程 —— 一律 tabular-nums（§8.7 硬性要求） */
-.num, time, .tp-time, .tp-price, .tp-dist, .tp-meta-row .val {
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum" 1;
+/* 时间、价格、里程 —— 一律 tabular-nums（§8.7 硬性要求 / U1） */
+.num,
+time,
+.tp-time,
+.tp-price,
+.tp-dist,
+.tp-meta-row .val,
+.act-time,
+.apple-time,
+.dc-time,
+.tc-time,
+.v-time,
+.ar-time,
+.sd-act-time,
+.sd-item-time,
+.sd-item-dist,
+.pc-price,
+.pc-play-time,
+.ticket-price,
+.id-booking-price,
+.id-booking-date,
+.dh-date,
+.dt-date,
+.st-num,
+.mt-count-num,
+.lt-count,
+.rd-count,
+.sk-input-date {
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-feature-settings: "tnum" 1, "zero" 1;
 }
 
 button {
@@ -91,7 +117,10 @@ button {
   border: none;
   padding: 0;
   cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease);
 }
+/* V4：触屏没有 hover，按压是唯一「我点到了」的即时反馈 */
+button:not(:disabled):active { transform: scale(0.96); }
 
 a { color: var(--primary); text-decoration: none; }
 @media (hover: hover) {

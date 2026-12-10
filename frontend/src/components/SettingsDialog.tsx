@@ -3,6 +3,7 @@ import { api } from '../api/client'
 import type { IntegrationCheck, RuntimeSettings, UserProfile } from '../types'
 import { useAppStore } from '../stores/appStore'
 import { useGuideStore } from '../stores/guideStore'
+import { useTripStore } from '../stores/tripStore'
 import { useUiStore } from '../stores/uiStore'
 import { Icon } from '../lib/icons'
 import { toast } from '../lib/toast'
@@ -68,6 +69,75 @@ export function SettingsDialog() {
   // 我的偏好（docs/07 §7）：独立于接入设置，改动即存
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [profileSaving, setProfileSaving] = useState(false)
+  const tripId = useTripStore(s => s.tripId)
+  const trip = useTripStore(s => s.trip)
+  const events = useTripStore(s => s.events)
+  const clientConfig = useAppStore(s => s.clientConfig)
+  const clientConfigOverride = useAppStore(s => s.clientConfigOverride)
+  const setClientConfigOverride = useAppStore(s => s.setClientConfigOverride)
+  const [overrideText, setOverrideText] = useState('')
+
+  useEffect(() => {
+    if (!open) return
+    setOverrideText(JSON.stringify(clientConfigOverride || {}, null, 2))
+  }, [open, clientConfigOverride])
+
+  const applyClientOverride = () => {
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(overrideText || '{}')
+    } catch {
+      toast('JSON 格式不正确', 'xCircle')
+      return
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      toast('需要一个 JSON 对象，例如 {"copy": {...}}', 'xCircle')
+      return
+    }
+    const next = parsed as Record<string, unknown>
+    setClientConfigOverride({
+      copy: (next.copy as any) || {},
+      flags: (next.flags as any) || {},
+      timings: (next.timings as any) || {},
+    })
+    toast('客户端配置覆盖已生效')
+  }
+
+  const resetClientOverride = () => {
+    setClientConfigOverride(null)
+    setOverrideText('{}')
+    toast('已恢复服务端配置')
+  }
+
+  /** F11：把本次会话（行程快照 + 全部 SSE 事件）落成 JSON，调试 / 回归用。 */
+  const exportSession = () => {
+    if (!tripId || events.length === 0) {
+      toast('当前还没有可导出的会话', 'info')
+      return
+    }
+    const blob = new Blob(
+      [
+        JSON.stringify(
+          {
+            tripId,
+            exportedAt: new Date().toISOString(),
+            trip,
+            events,
+          },
+          null,
+          2,
+        ),
+      ],
+      { type: 'application/json' },
+    )
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `trace-session-${tripId}.json`
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    toast('会话 JSON 已导出')
+  }
 
   useEffect(() => {
     if (!open) return
@@ -607,6 +677,45 @@ export function SettingsDialog() {
                 </div>
               ) : null}
               {!profile && <div className="settings-note"><Icon name="info" /> 偏好档案暂不可用。</div>}
+            </section>
+
+            <section className="settings-section">
+              <h3>调试</h3>
+              <p className="settings-hint">
+                导出当前行程快照与本次会话的全部事件（含 seq / turnId），用于复现问题或进回归库。
+              </p>
+              <button
+                className="btn btn-sm"
+                type="button"
+                onClick={exportSession}
+                disabled={!tripId || events.length === 0}
+              >
+                <Icon name="download" /> 导出本次会话 JSON
+              </button>
+              <p className="settings-hint" style={{ marginTop: 'var(--sp-4)' }}>
+                客户端配置覆盖（F12）：改文案 / 开关 / 时长不用发版。这里只覆盖本次设备，
+                <code>copy</code> / <code>flags</code> / <code>timings</code> 三组。
+              </p>
+              <textarea
+                className="settings-json"
+                value={overrideText}
+                onChange={event => setOverrideText(event.target.value)}
+                rows={6}
+                spellCheck={false}
+                aria-label="客户端配置覆盖 JSON"
+                placeholder={'{\n  "copy": { "emptyChatSub": "新的副标题" },\n  "flags": { "replayLink": false }\n}'}
+              />
+              <div className="settings-json-actions">
+                <button className="btn btn-sm" type="button" onClick={applyClientOverride}>
+                  应用覆盖
+                </button>
+                <button className="btn btn-sm btn-ghost" type="button" onClick={resetClientOverride}>
+                  重置
+                </button>
+                <span className="settings-hint">
+                  当前副标题：{clientConfig?.copy?.emptyChatSub || '（服务端默认）'}
+                </span>
+              </div>
             </section>
 
             {check && (

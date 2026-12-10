@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import hmac
+import json
 import secrets
 import uuid
 from datetime import datetime, timezone
@@ -21,7 +22,7 @@ from fastapi.responses import StreamingResponse
 
 from app.api.serialize import to_camel
 from app.agent.loop import AgentLoop
-from app.config import Settings
+from app.config import BACKEND_DIR, Settings
 from app.core.validator import validate_and_derive
 from app.db import Database
 from app.schemas.api import (
@@ -57,6 +58,7 @@ from app.services.message_segments import attach_segments
 from app.services.plan_service import PlanService, SkeletonLocked
 from app.services.system_events import emit_system_turn, system_message
 from app.services.route_enricher import derive_legs
+from app.services.trip_actions import publish_patch
 from app.services.user_profile import UserProfileStore
 from app.services.integrations import check_integrations
 from app.services.wiring import wire_services
@@ -233,6 +235,13 @@ async def _detail(request: Request, trip: Trip, *, readonly: bool = False) -> di
         events = _strip_qa_events(events)
         # 原始 reasoning / thinking 也属于过程记忆，分享页不下发（H5）
         events = [e for e in events if e.type != EventType.THINKING]
+        # F6-v2：挂起确认卡是「可执行状态」，分享页既不能看也不能点
+        events = [
+            e
+            for e in events
+            if e.type
+            not in {EventType.PENDING_PATCH, EventType.PENDING_PATCH_CANCELLED}
+        ]
     events = _attach_segments(events, trip)
     meta = await db.get_trip_meta(trip.trip_id) or {}
     payload: dict[str, Any] = {
@@ -319,6 +328,47 @@ async def config(request: Request):
             guide_max_urls=settings.guide_max_urls,
         ).model_dump(mode="json")
     )
+
+
+#: F12：客户端可热更新配置。只放文案 / 开关 / 时长；设计 token 不进来，
+#: 否则界面一致性会被远程配置打散。
+CLIENT_CONFIG_DEFAULT: dict[str, dict[str, Any]] = {
+    "copy": {
+        "emptyChatTitle": "把一次旅行，聊成一份行程",
+        "emptyChatSub": "说目的地和时间，我会查地点、排天数、画路线。",
+        "composerPlaceholder": "对整个行程说话，或用「改这里」定位到某个节点…",
+        "thinkingLabel": "正在理解需求…",
+        "writingLabel": "正在写…",
+        "failureRetained": "已生成的内容已保留",
+    },
+    "flags": {
+        "conflictCheck": True,
+        "replayLink": True,
+        "exportBook": True,
+    },
+    "timings": {
+        "agentHintAfterMs": 20000,
+        "doneFlashMs": 500,
+    },
+}
+
+
+@router.get("/client-config")
+async def client_config():
+    """返回 {copy, flags, timings}；data/client_config.json 可按组覆盖。"""
+    merged = {group: dict(values) for group, values in CLIENT_CONFIG_DEFAULT.items()}
+    override_path = BACKEND_DIR / "data" / "client_config.json"
+    if override_path.exists():
+        try:
+            override = json.loads(override_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            override = {}
+        if isinstance(override, dict):
+            for group in merged:
+                patch = override.get(group)
+                if isinstance(patch, dict):
+                    merged[group].update(patch)
+    return merged
 
 
 # --------------------------------------------------------------------------
@@ -699,13 +749,9 @@ async def remove_spot_endpoint(request: Request, trip_id: str, candidate_id: str
     return await _detail(request, updated)
 
 
-@router.post("/trips/{trip_id}/messages")
-async def post_message(request: Request, trip_id: str, body: ChatRequest):
+def _sse_response(request: Request, trip_id: str, stream) -> StreamingResponse:
+    """把 AgentLoop 的事件流包成 SSE；客户端断开时后台任务会收到取消。"""
     db = _db(request)
-    trip = await db.get_trip(trip_id)
-    if trip is None:
-        raise HTTPException(404, "trip not found")
-    stream = _loop(request).stream(trip, body)
 
     async def generate():
         yield ": connected\n\n"
@@ -735,6 +781,32 @@ async def post_message(request: Request, trip_id: str, body: ChatRequest):
             "X-Accel-Buffering": "no",
         },
     )
+
+
+@router.post("/trips/{trip_id}/messages")
+async def post_message(request: Request, trip_id: str, body: ChatRequest):
+    db = _db(request)
+    trip = await db.get_trip(trip_id)
+    if trip is None:
+        raise HTTPException(404, "trip not found")
+    return _sse_response(request, trip_id, _loop(request).stream(trip, body))
+
+
+@router.post("/trips/{trip_id}/turns/{turn_id}/resume")
+async def resume_turn(request: Request, trip_id: str, turn_id: str):
+    """续写被中断的回合（F4-v2）：不新建 turn，从已记录消息继续。"""
+    db = _db(request)
+    trip = await db.get_trip(trip_id)
+    if trip is None:
+        raise HTTPException(404, "trip not found")
+    turn = await db.get_turn(trip_id, turn_id)
+    if turn is None:
+        raise HTTPException(404, "turn not found")
+    if turn.get("status") not in {"cancelled", "error"}:
+        raise HTTPException(409, "这回合已经结束，不能续写")
+    if not turn.get("messages"):
+        raise HTTPException(409, "这回合没有可续写的上下文")
+    return _sse_response(request, trip_id, _loop(request).resume(trip, turn))
 
 
 # --------------------------------------------------------------------------
@@ -958,6 +1030,88 @@ async def restore_version(request: Request, trip_id: str, body: RestoreRequest):
     if not result.ok or result.trip is None:
         raise HTTPException(400, result.outcome.summary)
     return await _detail(request, result.trip)
+
+
+async def _pending_patch_event(request: Request, trip_id: str, pending_id: str) -> SseEvent:
+    """F6-v2：从事件流里找挂起的破坏性变更（事件本身就是持久化载体）。"""
+    db = _db(request)
+    events = await db.get_events_after(trip_id, 0)
+    for event in events:
+        if event.type == EventType.PENDING_PATCH and (event.payload or {}).get(
+            "pending_id"
+        ) == pending_id:
+            return event
+    raise HTTPException(404, "pending patch not found")
+
+
+@router.post("/trips/{trip_id}/pending-patches/{pending_id}/confirm")
+async def confirm_pending_patch(request: Request, trip_id: str, pending_id: str):
+    db = _db(request)
+    trip = await db.get_trip(trip_id)
+    if trip is None:
+        raise HTTPException(404, "trip not found")
+    pending = await _pending_patch_event(request, trip_id, pending_id)
+    events = await db.get_events_after(trip_id, 0)
+    if any(
+        event.type == EventType.PLAN_PATCH
+        and (event.payload or {}).get("pending_id") == pending_id
+        for event in events
+    ):
+        raise HTTPException(409, "该变更已经执行过了")
+    if any(
+        event.type == EventType.PENDING_PATCH_CANCELLED
+        and (event.payload or {}).get("pending_id") == pending_id
+        for event in events
+    ):
+        raise HTTPException(409, "该变更已经取消")
+    base_version = pending.payload.get("base_version")
+    if isinstance(base_version, int) and trip.version != base_version:
+        raise HTTPException(409, "行程在确认前已经变化，请重新发起这次修改")
+
+    ops = pending.payload.get("ops") or []
+    reason = pending.payload.get("reason")
+    result = await _plans(request).update(
+        trip,
+        ops,
+        summary=pending.payload.get("summary"),
+        user_request="用户在确认卡上确认了这次破坏性变更",
+        policy="agent",
+        turn_id=pending.turn_id,
+    )
+    if not result.ok or result.trip is None:
+        raise HTTPException(400, result.outcome.summary)
+    await publish_patch(
+        db,
+        _plans(request),
+        result,
+        ops,
+        f"用户确认：{reason}" if reason else "用户确认",
+        pending_id=pending_id,
+    )
+    return await _detail(request, result.trip)
+
+
+@router.post("/trips/{trip_id}/pending-patches/{pending_id}/cancel")
+async def cancel_pending_patch(request: Request, trip_id: str, pending_id: str):
+    db = _db(request)
+    pending = await _pending_patch_event(request, trip_id, pending_id)
+    events = await db.get_events_after(trip_id, 0)
+    if any(
+        event.type in {EventType.PLAN_PATCH, EventType.PENDING_PATCH_CANCELLED}
+        and (event.payload or {}).get("pending_id") == pending_id
+        for event in events
+    ):
+        raise HTTPException(409, "该变更已经处理过了")
+    event = SseEvent(
+        seq=await db.reserve_seq(trip_id),
+        type=EventType.PENDING_PATCH_CANCELLED,
+        payload={"pending_id": pending_id},
+        trip_id=trip_id,
+        turn_id=pending.turn_id,
+    )
+    if pending.turn_id:
+        await db.append_event(pending.turn_id, event)
+    return to_camel({"ok": True, "event": event.model_dump(mode="json")})
 
 
 @router.get("/share/{trip_id}")

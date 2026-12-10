@@ -41,6 +41,7 @@ from app.services.route_preview import (
 )
 from app.services.source_registry import collect_trip_refs
 from app.services.system_events import system_message
+from app.services.pending_patch import destructive_reason, touched_day_indexes
 from app.services.plan_service import PlanService, PlanWriteResult
 from app.services.route_enricher import changed_legs, derive_legs
 from app.services.user_profile import UserProfileStore
@@ -56,6 +57,12 @@ ASK_RE = re.compile(r"<ask_user>\s*(\{.*?\})\s*</ask_user>", re.S)
 ASK_OPEN_RE = re.compile(r"<ask_user>\s*(\{.*)", re.S)
 #: 把整块（完整块或残缺块）从正文里摘掉，避免把 JSON 漏给用户
 ASK_STRIP_RE = re.compile(r"<ask_user>.*?(?:</ask_user>|$)", re.S)
+
+#: 中断续写（F4-v2）：同一回合从最后一条消息继续，不重复已完成步骤
+_CONTINUATION_PROMPT = (
+    "继续上次被中断的内容，从断点接着写。已经完成的检索、已经写过的段落不要重复；"
+    "如果上次停在一句话中间，从那里接上。"
+)
 
 #: 模型可能用的字段别名（实测 DeepSeek 会写 q / chips / text / type）
 _QUESTION_KEYS = ("question", "q", "title", "text", "label", "prompt")
@@ -608,6 +615,37 @@ class AgentLoop:
             async for event in self._stream(trip, request):
                 yield event
 
+    async def resume(self, trip: Trip, turn: dict[str, Any]) -> AsyncIterator[SseEvent]:
+        """续写一个被中断的回合（F4-v2）：沿用同一 turn_id 与已记录消息。"""
+        lock = self._locks[trip.trip_id]
+        if lock.locked():
+            yield SseEvent(
+                seq=0,
+                type=EventType.MESSAGE,
+                payload={
+                    "role": "assistant",
+                    "text": "上一条消息还在处理中，请等它完成再继续。",
+                    "at": _now_hm(),
+                    "error": True,
+                },
+                trip_id=trip.trip_id,
+            )
+            return
+        async with lock:
+            model: ModelSelection | None = None
+            label = str(turn.get("model") or "")
+            if "/" in label:
+                provider, name = label.split("/", 1)
+                if provider and name:
+                    model = ModelSelection(provider=provider, model=name)
+            request = ChatRequest(
+                content=_CONTINUATION_PROMPT,
+                model=model,
+                origin="system",
+            )
+            async for event in self._stream(trip, request, resume_turn=turn):
+                yield event
+
     # ------------------------------------------------------------------
     # event emitter
     # ------------------------------------------------------------------
@@ -648,71 +686,98 @@ class AgentLoop:
     # ------------------------------------------------------------------
     # core stream
     # ------------------------------------------------------------------
-    async def _stream(self, trip: Trip, request: ChatRequest) -> AsyncIterator[SseEvent]:
+    async def _stream(
+        self,
+        trip: Trip,
+        request: ChatRequest,
+        resume_turn: dict[str, Any] | None = None,
+    ) -> AsyncIterator[SseEvent]:
         turns = await self.db.list_turns(trip.trip_id)
-        turn_no = len(turns) + 1
-        model_sel = request.model or ModelSelection(
-            provider=self.settings.default_provider,
-            model=self.settings.default_model,
-        )
-        model_label = f"{model_sel.provider}/{model_sel.model}"
-        turn_id = await self.db.create_turn(trip.trip_id, model_label)
-        recorder = TurnRecorder()
+        resuming = resume_turn is not None
+        if resuming:
+            # 续写沿用原 turn_id 与已记录消息；不新建回合、不重复用户事件
+            turn_id = str(resume_turn["turn_id"])
+            turn_no = int(resume_turn.get("seq") or len(turns) + 1)
+            model_sel = request.model or ModelSelection(
+                provider=self.settings.default_provider,
+                model=self.settings.default_model,
+            )
+            model_label = str(resume_turn.get("model") or f"{model_sel.provider}/{model_sel.model}")
+            recorder = TurnRecorder()
+            recorder.messages = list(resume_turn.get("messages") or [])
+        else:
+            turn_no = len(turns) + 1
+            model_sel = request.model or ModelSelection(
+                provider=self.settings.default_provider,
+                model=self.settings.default_model,
+            )
+            model_label = f"{model_sel.provider}/{model_sel.model}"
+            turn_id = await self.db.create_turn(trip.trip_id, model_label)
+            recorder = TurnRecorder()
         current_trip = trip
         status = "done"
         error_text: str | None = None
 
         try:
-            # user event (hidden when it is just the answer to an ask_user card)
-            ctx = [t.model_dump() for t in request.context_tags]
-            user_payload: dict[str, Any] = {
-                "role": "user",
-                "text": request.content,
-                "at": _now_hm(),
-                "context_tags": ctx,
-            }
-            if request.origin == "system":
-                user_payload["origin"] = "system"
-            if request.ask_answers or request.ask_id:
-                user_payload.update(
-                    {
-                        "hidden": True,
-                        "answer_to": request.ask_id,
-                        "answers": [a.model_dump() for a in request.ask_answers],
-                    }
+            if resuming:
+                # 续写：不重复用户事件，也不重跑已经完成的状态迁移
+                yield await self._emit(
+                    trip.trip_id,
+                    turn_id,
+                    EventType.THINKING,
+                    {"text": "继续上次被中断的生成…", "done": False},
                 )
-            yield await self._emit(trip.trip_id, turn_id, EventType.MESSAGE, user_payload)
-            recorder.messages.append({"role": "user", "content": request.content})
+            else:
+                # user event (hidden when it is just the answer to an ask_user card)
+                ctx = [t.model_dump() for t in request.context_tags]
+                user_payload: dict[str, Any] = {
+                    "role": "user",
+                    "text": request.content,
+                    "at": _now_hm(),
+                    "context_tags": ctx,
+                }
+                if request.origin == "system":
+                    user_payload["origin"] = "system"
+                if request.ask_answers or request.ask_id:
+                    user_payload.update(
+                        {
+                            "hidden": True,
+                            "answer_to": request.ask_id,
+                            "answers": [a.model_dump() for a in request.ask_answers],
+                        }
+                    )
+                yield await self._emit(trip.trip_id, turn_id, EventType.MESSAGE, user_payload)
+                recorder.messages.append({"role": "user", "content": request.content})
 
-            # S1.5 景点确认（progressive-plan 06）：先记录用户在候选卡上的结构化选择，
-            # 再识别「锁定清单」卡。两步都是纯服务端状态迁移，不经过模型。
-            selected_trip, spot_events = await self._maybe_record_spot_selection(
-                current_trip, turn_id, request
-            )
-            if selected_trip is not current_trip:
-                current_trip = selected_trip
-                recorder.final_trip = selected_trip
-                for spot_event in spot_events:
-                    yield spot_event
-            locked_trip, lock_events = await self._maybe_confirm_spots(
-                current_trip, turn_id, request
-            )
-            if locked_trip is not current_trip:
-                current_trip = locked_trip
-                recorder.final_trip = locked_trip
-                for lock_event in lock_events:
-                    yield lock_event
+                # S1.5 景点确认（progressive-plan 06）：先记录用户在候选卡上的结构化选择，
+                # 再识别「锁定清单」卡。两步都是纯服务端状态迁移，不经过模型。
+                selected_trip, spot_events = await self._maybe_record_spot_selection(
+                    current_trip, turn_id, request
+                )
+                if selected_trip is not current_trip:
+                    current_trip = selected_trip
+                    recorder.final_trip = selected_trip
+                    for spot_event in spot_events:
+                        yield spot_event
+                locked_trip, lock_events = await self._maybe_confirm_spots(
+                    current_trip, turn_id, request
+                )
+                if locked_trip is not current_trip:
+                    current_trip = locked_trip
+                    recorder.final_trip = locked_trip
+                    for lock_event in lock_events:
+                        yield lock_event
 
-            # S3 骨架确认（01 §3.2）：用户点「可以，开始细化」= 服务端置
-            # skeleton_confirmed，不经过模型。放在最前面，保证同一回合就能开始细化。
-            confirmed_trip, skeleton_events = await self._maybe_confirm_skeleton(
-                current_trip, turn_id, request
-            )
-            if confirmed_trip is not current_trip:
-                current_trip = confirmed_trip
-                recorder.final_trip = confirmed_trip
-                for skeleton_event in skeleton_events:
-                    yield skeleton_event
+                # S3 骨架确认（01 §3.2）：用户点「可以，开始细化」= 服务端置
+                # skeleton_confirmed，不经过模型。放在最前面，保证同一回合就能开始细化。
+                confirmed_trip, skeleton_events = await self._maybe_confirm_skeleton(
+                    current_trip, turn_id, request
+                )
+                if confirmed_trip is not current_trip:
+                    current_trip = confirmed_trip
+                    recorder.final_trip = confirmed_trip
+                    for skeleton_event in skeleton_events:
+                        yield skeleton_event
 
             # 攻略链接预扫描（03 §7）：进 agent loop 前识别 URL，异步抓取，不阻塞回合
             guide_note = ""
@@ -754,6 +819,7 @@ class AgentLoop:
                 async for event in self._stream_llm(
                     current_trip, request, turn_id, turn_no, model_sel, recorder,
                     guide_note=guide_note,
+                    resume_messages=recorder.messages if resuming else None,
                 ):
                     yield event
                 current_trip = recorder.final_trip or current_trip
@@ -813,6 +879,7 @@ class AgentLoop:
         model_sel: ModelSelection,
         recorder: TurnRecorder,
         guide_note: str = "",
+        resume_messages: list[dict[str, Any]] | None = None,
     ) -> AsyncIterator[SseEvent]:
         provider = build_provider(self.settings, model_sel.provider)
         # 子 Agent 跟随本回合选择（否则「演示默认 + 手动选真实模型」时派不出调研）
@@ -832,6 +899,18 @@ class AgentLoop:
             opening_turn=opening_turn,
         )
         recorder.messages = [m for m in messages if m.get("role") != "system"]
+        if resume_messages:
+            # 续写：保留 system prompt，用中断回合已记录的消息作为上下文，
+            # 再追加一条「从断点继续」的 user 指令（不重复原始用户消息）。
+            system_messages = [m for m in messages if m.get("role") == "system"]
+            tail = [m for m in resume_messages if m.get("role") != "system"]
+            messages = [
+                *system_messages,
+                *tail,
+                {"role": "user", "content": request.content},
+            ]
+            _ensure_tool_message_pairs(messages)
+            recorder.messages = [m for m in messages if m.get("role") != "system"]
         conflict_attempts: dict[str, int] = defaultdict(int)
         current_trip = trip
         wrote_plan = False
@@ -1304,8 +1383,51 @@ class AgentLoop:
                             None,
                         )
                 call = writes[0]
-                result = await self._apply_write(current_trip, call, request, turn_no, trigger="llm")
-                write_results[call.id] = (result.outcome, result)
+                pending_reason = (
+                    destructive_reason(current_trip, call.arguments.get("ops") or [])
+                    if call.name == ToolName.UPDATE_ITINERARY
+                    else None
+                )
+                if pending_reason:
+                    # F6-v2：破坏性变更不直接落盘，挂起等用户点「确认执行」。
+                    # 普通增量编辑不走这里，保持低摩擦。
+                    pending_id = "pp_" + uuid.uuid4().hex[:10]
+                    ops = call.arguments.get("ops") or []
+                    yield await self._emit(
+                        trip.trip_id,
+                        turn_id,
+                        EventType.PENDING_PATCH,
+                        {
+                            "pending_id": pending_id,
+                            "ops": ops,
+                            "summary": call.arguments.get("summary"),
+                            "reason": pending_reason,
+                            "base_version": current_trip.version,
+                            "day_indexes": touched_day_indexes(ops),
+                            "turn_id": turn_id,
+                        },
+                    )
+                    write_results[call.id] = (
+                        ToolOutcome(
+                            ok=True,
+                            tool=call.name,
+                            summary=f"破坏性变更已挂起：{pending_reason}，等待用户确认",
+                            data={
+                                "ok": True,
+                                "pending": True,
+                                "pending_id": pending_id,
+                                "message": (
+                                    "变更已挂起，尚未写入行程。用户在确认卡上点「确认执行」后"
+                                    "服务端才会落盘。不要重复调用 update_itinerary，"
+                                    "直接向用户说明将要发生什么、影响哪几天。"
+                                ),
+                            },
+                        ),
+                        None,
+                    )
+                else:
+                    result = await self._apply_write(current_trip, call, request, turn_no, trigger="llm")
+                    write_results[call.id] = (result.outcome, result)
 
             for call in response.tool_calls:
                 if call.id in preview_results:

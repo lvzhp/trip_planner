@@ -650,6 +650,29 @@ class Database:
         out.sort(key=lambda e: e.seq)
         return out
 
+    async def get_turn(self, trip_id: str, turn_id: str) -> dict[str, Any] | None:
+        """读单个回合（续写要用它已记录的消息与工具结果）。"""
+        async with self._read() as db:
+            if self.backend == "sqlite":
+                cur = await db.execute(
+                    "SELECT turn_id,trip_id,seq,messages,tool_calls,tool_results,events,model,plan_snapshot,status,error,created_at FROM turns WHERE trip_id=? AND turn_id=?",
+                    (trip_id, turn_id),
+                )
+                row = await cur.fetchone()
+            else:
+                rows = await db.fetch(
+                    "SELECT turn_id,trip_id,seq,messages,tool_calls,tool_results,events,model,plan_snapshot,status,error,created_at FROM turns WHERE trip_id=$1 AND turn_id=$2",
+                    trip_id,
+                    turn_id,
+                )
+                row = rows[0] if rows else None
+        if row is None:
+            return None
+        data = dict(row)
+        for key in ("messages", "tool_calls", "tool_results", "events", "plan_snapshot"):
+            data[key] = _loads(data.get(key))
+        return data
+
     async def list_turns(self, trip_id: str) -> list[dict[str, Any]]:
         async with self._read() as db:
             if self.backend == "sqlite":

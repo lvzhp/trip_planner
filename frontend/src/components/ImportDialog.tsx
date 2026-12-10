@@ -5,6 +5,7 @@ import { useUiStore } from '../stores/uiStore'
 import { usePlaceStore } from '../stores/placeStore'
 import { Icon } from '../lib/icons'
 import { toast } from '../lib/toast'
+import { classifyFailureCode, failureCopyForCode } from '../lib/failureCopy'
 import { onTabListKeyDown } from '../lib/a11y'
 import type { CandidatePlace, ImportItem, ImportResult } from '../types'
 
@@ -86,7 +87,8 @@ export function ImportDialog() {
     try {
       applyResult(await api.importLink(tripId, { url: url.trim() }))
     } catch (err) {
-      toast(err instanceof Error ? err.message : '导入失败', 'xCircle')
+      const copy = failureCopyForCode(classifyFailureCode(err))
+      toast(`${copy.title} · ${copy.next}`, 'xCircle')
     } finally {
       setBusy(false)
     }
@@ -102,7 +104,8 @@ export function ImportDialog() {
     try {
       applyResult(await api.importLink(tripId, { text: text.trim() }))
     } catch (err) {
-      toast(err instanceof Error ? err.message : '导入失败', 'xCircle')
+      const copy = failureCopyForCode(classifyFailureCode(err))
+      toast(`${copy.title} · ${copy.next}`, 'xCircle')
     } finally {
       setBusy(false)
     }
@@ -123,7 +126,8 @@ export function ImportDialog() {
       )
       applyResult(await api.importImages(images, photo ? 'photo' : 'screenshot'))
     } catch (err) {
-      toast(err instanceof Error ? err.message : '截图导入失败', 'xCircle')
+      const copy = failureCopyForCode(classifyFailureCode(err))
+      toast(`${copy.title} · ${copy.next}`, 'xCircle')
     } finally {
       setBusy(false)
       if (fileRef.current) fileRef.current.value = ''

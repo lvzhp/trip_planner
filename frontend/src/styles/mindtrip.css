@@ -72,8 +72,8 @@ body.splitting #desktop-chat-slot { transition: none; }
   z-index: 12;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 3px var(--sp-2);
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-2);
   border-radius: var(--r-full);
   background: var(--bg);
   border: 1px solid var(--border);
@@ -170,7 +170,7 @@ body.splitting #desktop-chat-slot { transition: none; }
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
-  padding: 3px var(--sp-2h);
+  padding: var(--sp-1) var(--sp-2h);
   border-radius: var(--r-1);
   font-size: var(--fs-11);
   color: var(--text-muted);
@@ -190,7 +190,7 @@ body.splitting #desktop-chat-slot { transition: none; }
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
-  padding: 3px var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
   border-radius: var(--r-sm);
   border: 1px solid var(--border);
   font-size: var(--fs-11);
@@ -263,7 +263,7 @@ body.splitting #desktop-chat-slot { transition: none; }
 .mt-day {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--sp-1);
   font-size: var(--fs-11);
   color: var(--text-muted);
 }
@@ -296,7 +296,7 @@ body.splitting #desktop-chat-slot { transition: none; }
   font-style: normal;
   font-size: 9px;
   margin-left: var(--sp-1);
-  padding: 0 3px;
+  padding: 0 var(--sp-1);
   border-radius: var(--r-1);
   border: 1px solid var(--border);
   color: var(--text-faint);
@@ -441,7 +441,7 @@ body:not(.panel-collapsed) .map-fab-stack {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: var(--sp-1);
   padding: var(--sp-2) var(--sp-0);
   border-radius: var(--r-md);
   border: 1px solid var(--border);
@@ -507,7 +507,7 @@ body:not(.panel-collapsed) .map-fab-stack {
   color: var(--text-muted);
   background: var(--bg);
   border-radius: var(--r-full);
-  padding: 3px var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
   border: 1px solid var(--border);
 }
 .cc-scrim {
@@ -653,8 +653,8 @@ body:not(.panel-collapsed) .map-fab-stack {
 .pc-main {
   display: inline-flex;
   align-items: baseline;
-  gap: 3px;
-  padding: 1px 3px;
+  gap: var(--sp-1);
+  padding: 1px var(--sp-1);
   font-size: 13px;
   font-weight: 600;
   color: var(--text);
@@ -980,7 +980,7 @@ body:not(.panel-collapsed) .map-fab-stack {
 .pc-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 3px;
+  gap: var(--sp-1);
   font-size: 11.5px;
   color: var(--text-muted);
   line-height: 1.45;
@@ -1230,7 +1230,7 @@ body:not(.panel-collapsed) .map-fab-stack {
 .pc-play-list {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--sp-1);
 }
 .pc-play-row {
   display: flex;
@@ -1297,7 +1297,7 @@ body:not(.panel-collapsed) .map-fab-stack {
 }
 .pc-source-tag {
   font-size: 9px;
-  padding: 0 3px;
+  padding: 0 var(--sp-1);
   border-radius: var(--r-1);
   border: 1px solid var(--border);
   color: var(--text-faint);
@@ -1474,7 +1474,7 @@ body.sheet-open .mobile-tabbar {
   font-size: var(--fs-16);
 }
 .pf-sub {
-  margin-top: 3px;
+  margin-top: var(--sp-1);
   font-size: var(--fs-12);
   color: var(--text-muted);
 }
@@ -1562,7 +1562,7 @@ body.sheet-open .mobile-tabbar {
   gap: var(--sp-1h);
 }
 .pf-chip {
-  padding: 3px var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
   border-radius: var(--r-full);
   background: var(--surface-2);
   font-size: var(--fs-12);
@@ -1583,7 +1583,7 @@ body.sheet-open .mobile-tabbar {
   justify-content: space-between;
   font-size: var(--fs-12);
   color: var(--warning);
-  margin-bottom: 3px;
+  margin-bottom: var(--sp-1);
 }
 .pfr-head strong {
   color: var(--text);
@@ -1614,7 +1614,7 @@ body.sheet-open .mobile-tabbar {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  padding: 3px 0 3px var(--sp-1h);
+  padding: var(--sp-1) 0 var(--sp-1) var(--sp-1h);
   min-height: 28px;
 }
 .dr-rail {
@@ -1660,7 +1660,7 @@ body.sheet-open .mobile-tabbar {
   color: var(--text-faint);
   border: 1px solid var(--border);
   border-radius: var(--r-1);
-  padding: 0 3px;
+  padding: 0 var(--sp-1);
 }
 .dr-hint { font-size: 10px; color: var(--text-faint); }
 .leg-info-bar {
@@ -1745,7 +1745,7 @@ body.resizing-drawer { user-select: none; cursor: col-resize; }
   font-size: var(--fs-16);
 }
 .id-sub {
-  margin-top: 3px;
+  margin-top: var(--sp-1);
   font-size: var(--fs-12);
   color: var(--text-muted);
 }
@@ -2077,7 +2077,7 @@ body.reordering-stop { cursor: grabbing; user-select: none; }
 }
 .gl-note { margin: 0; font-size: 11px; color: var(--text-faint); line-height: 1.55; }
 .gl-note code {
-  font-family: inherit; padding: 0 3px; border-radius: var(--r-1);
+  font-family: inherit; padding: 0 var(--sp-1); border-radius: var(--r-1);
   background: var(--surface); border: 1px solid var(--border);
 }
 .gl-foot {
@@ -2156,7 +2156,7 @@ body.reordering-stop { cursor: grabbing; user-select: none; }
 .imp-row.unlocated { border-color: color-mix(in srgb, var(--warning) 45%, var(--border)); }
 .imp-row.duplicate { opacity: .78; }
 .imp-row > input[type="checkbox"] { margin-top: var(--sp-1h); width: 16px; height: 16px; }
-.imp-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.imp-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .imp-name {
   border: 1px solid transparent;
   border-radius: var(--r-1);
@@ -2245,7 +2245,7 @@ body.reordering-stop { cursor: grabbing; user-select: none; }
 .imp-day select {
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
-  padding: 3px var(--sp-1h);
+  padding: var(--sp-1) var(--sp-1h);
   font-size: var(--fs-12);
   background: var(--bg);
   color: var(--text);
@@ -2362,7 +2362,7 @@ body.reordering-stop { cursor: grabbing; user-select: none; }
   gap: var(--sp-1h);
   font-size: 10.5px;
   color: var(--text-faint);
-  margin-bottom: 3px;
+  margin-bottom: var(--sp-1);
 }
 .tc-author { font-weight: 600; color: var(--text-muted); }
 .tc-mention { color: var(--info); }
@@ -2749,7 +2749,7 @@ html.keyboard-open .import-scrim {
   }
   .mt-day { display: none; }
   .mt-switch-label { display: none; }
-  .mt-count { padding: 3px var(--sp-1h); }
+  .mt-count { padding: var(--sp-1) var(--sp-1h); }
   .constraints-chips {
     overflow-x: auto;
     flex-wrap: nowrap;
@@ -2771,7 +2771,7 @@ html.keyboard-open .import-scrim {
   .leg-info-bar { bottom: auto; top: 120px; left: 8px; width: calc(100% - 16px); }
   .place-popover { display: none; }
   /* 触控热区：chip 视觉不变，用不可见的 ::after 把可点区域扩到 ~44px */
-  .pc-main { position: relative; padding: var(--sp-1) 3px; }
+  .pc-main { position: relative; padding: var(--sp-1) var(--sp-1); }
   .pc-main::after {
     content: "";
     position: absolute;

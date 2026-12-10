@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useTripStore } from '../stores/tripStore'
 import { Icon } from '../lib/icons'
+import { SourceLink } from './SourceLink'
 import {
   buildSubagents,
   SUBAGENT_ROLE_LABELS,
@@ -130,9 +131,12 @@ export function SubagentView({ runKey, onBack }: { runKey: string; onBack: () =>
                       </span>
                       <span>{finding.claim}</span>
                       {finding.evidence?.[0]?.url ? (
-                        <a href={finding.evidence[0].url} target="_blank" rel="noreferrer noopener">
-                          出处
-                        </a>
+                        <SourceLink
+                          url={finding.evidence[0].url}
+                          label="出处"
+                          name={finding.claim}
+                          className="source-link-sm"
+                        />
                       ) : null}
                     </li>
                   ))}

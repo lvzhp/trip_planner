@@ -2,6 +2,7 @@ import { runtime } from '../platform/runtime'
 import type {
   AppConfig,
   CandidatePlace,
+  ClientConfig,
   GuideStage,
   ImportResult,
   IntegrationCheck,
@@ -76,6 +77,7 @@ function editHeaders(id: string): Record<string, string> {
 
 export const api = {
   config: () => request<AppConfig>('/config'),
+  clientConfig: () => request<ClientConfig>('/client-config'),
   health: () => request<{ status: string; database: string; demoMode: boolean }>('/health'),
   trips: () => request<{ trips: TripSummary[] }>('/trips'),
   trip: async (id: string) => {
@@ -145,6 +147,17 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ version }),
     }),
+  /** F6-v2：确认挂起的破坏性变更 —— 确认后才真正落盘并回一份最新 detail */
+  confirmPendingPatch: (id: string, pendingId: string) =>
+    request<TripDetail>(`/trips/${id}/pending-patches/${pendingId}/confirm`, {
+      method: 'POST',
+      body: '{}',
+    }),
+  cancelPendingPatch: (id: string, pendingId: string) =>
+    request<{ ok: boolean; event?: SseEvent }>(
+      `/trips/${id}/pending-patches/${pendingId}/cancel`,
+      { method: 'POST', body: '{}' },
+    ),
   settings: () => request<RuntimeSettings>('/settings'),
   updateSettings: (payload: {
     values?: Record<string, any>
@@ -395,7 +408,11 @@ export async function streamChat(
     throw new ApiError(resp.status, message)
   }
   handlers.onOpen?.()
-  const reader = resp.body.getReader()
+  await consumeSse(resp, handlers.onEvent)
+}
+
+async function consumeSse(resp: Response, onEvent: (event: SseEvent) => void): Promise<void> {
+  const reader = resp.body!.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
   while (true) {
@@ -407,9 +424,38 @@ export async function streamChat(
       const block = buffer.slice(0, idx)
       buffer = buffer.slice(idx + 2)
       const event = parseSseBlock(block)
-      if (event) handlers.onEvent(event)
+      if (event) onEvent(event)
     }
   }
+}
+
+/** 续写被中断的回合（F4-v2）：沿用同一个 turnId，事件继续追加。 */
+export async function resumeTurn(
+  tripId: string,
+  turnId: string,
+  handlers: {
+    onEvent: (event: SseEvent) => void
+    onOpen?: () => void
+    signal?: AbortSignal
+  },
+): Promise<void> {
+  const resp = await fetch(`${BASE}/trips/${tripId}/turns/${turnId}/resume`, {
+    method: 'POST',
+    headers: { Accept: 'text/event-stream' },
+    signal: handlers.signal,
+  })
+  if (!resp.ok || !resp.body) {
+    let message = `HTTP ${resp.status}`
+    try {
+      const data = await resp.json()
+      if (data?.detail) message = String(data.detail)
+    } catch {
+      /* ignore */
+    }
+    throw new ApiError(resp.status, message)
+  }
+  handlers.onOpen?.()
+  await consumeSse(resp, handlers.onEvent)
 }
 
 /** 攻略层 SSE（docs/07 §9）：与主对话流隔离，事件只有 stage + done，不进 turns。 */

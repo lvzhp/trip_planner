@@ -544,7 +544,7 @@ export function MapPane({ mapRef, onMarkerClick, onBlankClick, compact = false, 
           style={{ inset: 0 }}
         >
           <div className="map-skeleton-card">
-            <div className="sk-title">地图准备中</div>
+            <div className="sk-title">正在准备地图</div>
             <div className="sk-sub">先回答几个问题，AI 会检索地点并绘制路线</div>
             <div className="sk-bars">
               <i /><i /><i />

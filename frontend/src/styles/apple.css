@@ -27,7 +27,7 @@ body {
   border-bottom: 0.5px solid var(--border);
 }
 .topbar-brand {
-  gap: 9px;
+  gap: var(--sp-2);
   font-size: var(--fs-14);
   font-weight: 650;
   letter-spacing: -0.022em;
@@ -55,10 +55,10 @@ body {
   color: var(--text-faint);
   letter-spacing: -0.003em;
 }
-.topbar-actions { gap: 6px; margin-left: 0; }
+.topbar-actions { gap: var(--sp-1h); margin-left: 0; }
 .topbar-actions .btn {
   height: 30px;
-  padding: 0 11px;
+  padding: 0 var(--sp-3);
   border-radius: 9px;
   font-size: var(--fs-12);
   font-weight: 600;
@@ -73,7 +73,7 @@ body {
   align-items: center;
   width: 252px;
   height: 34px;
-  padding: 3px;
+  padding: var(--sp-1);
   margin-inline: auto;
   background: var(--surface-2);
   border-radius: 10px;
@@ -100,7 +100,7 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: var(--sp-1);
   border-radius: 8px;
   color: var(--text-muted);
   font-size: var(--fs-12);
@@ -127,8 +127,8 @@ body {
 /* ---------- 主壳：两栏玻璃 + 内容卡 ---------- */
 .workbench { background: var(--surface); }
 .wb-shell {
-  padding: 8px 10px 10px;
-  gap: 10px;
+  padding: var(--sp-2) var(--sp-2h) var(--sp-2h);
+  gap: var(--sp-2h);
   background: var(--surface);
 }
 .dir-rail {
@@ -165,22 +165,22 @@ body {
 }
 .dir-head-icon { color: var(--text-faint); }
 .dir-head-icon .od-icon { --od-icon-size: 14px; }
-.dir-scroll { padding: 4px 10px 10px; gap: 6px; }
+.dir-scroll { padding: var(--sp-1) var(--sp-2h) var(--sp-2h); gap: var(--sp-1h); }
 .dir-overview {
-  padding: 14px;
+  padding: var(--sp-3h);
   border: 0;
   border-radius: 14px;
   background: color-mix(in srgb, var(--bg) 52%, transparent);
   box-shadow: inset 0 0 0 0.5px var(--border);
 }
 .dir-overline { font-size: 10px; letter-spacing: 0.06em; }
-.dir-title { margin-top: 5px; font-size: var(--fs-16); font-weight: 650; letter-spacing: -0.025em; }
-.dir-meta { margin-top: 5px; font-size: 11.5px; line-height: 1.45; }
-.dir-progress { margin-top: 12px; font-size: 11.5px; }
+.dir-title { margin-top: var(--sp-1); font-size: var(--fs-16); font-weight: 650; letter-spacing: -0.025em; }
+.dir-meta { margin-top: var(--sp-1); font-size: 11.5px; line-height: 1.45; }
+.dir-progress { margin-top: var(--sp-3); font-size: 11.5px; }
 .dir-bars i { height: 4px; width: 16px; }
-.dir-days { gap: 2px; }
+.dir-days { gap: var(--sp-0); }
 .dir-day {
-  padding: 8px;
+  padding: var(--sp-2);
   border: 0;
   border-radius: 11px;
   background: transparent;
@@ -201,16 +201,16 @@ body {
 .dir-day-title i { font-size: 10.5px; }
 .dir-day-theme { font-size: 11px; color: var(--text-muted); }
 .dir-day-status {
-  padding: 2px 7px;
+  padding: var(--sp-0) var(--sp-2);
   font-size: 9.5px;
   font-weight: 600;
   background: color-mix(in srgb, var(--text-faint) 12%, transparent);
 }
 .dir-day-status.confirmed { background: color-mix(in srgb, var(--primary) 12%, transparent); }
-.dir-links { gap: 1px; padding-top: 6px; border-top: 0.5px solid var(--border); }
+.dir-links { gap: 1px; padding-top: var(--sp-1h); border-top: 0.5px solid var(--border); }
 .dir-link {
   height: 34px;
-  padding: 0 8px;
+  padding: 0 var(--sp-2);
   border-radius: 9px;
   font-size: 12px;
   color: var(--text-muted);
@@ -219,7 +219,7 @@ body {
 .dir-link b { background: var(--surface-2); font-size: 10px; }
 .dir-foot {
   height: 36px;
-  padding: 0 14px;
+  padding: 0 var(--sp-3h);
   border-top: 0.5px solid var(--border);
   font-size: 10.5px;
 }
@@ -228,13 +228,13 @@ body {
 .plan-doc-col { background: var(--bg); }
 .trip-panel.doc { background: transparent; }
 .day-head {
-  padding: 24px 28px 12px;
+  padding: var(--sp-6) var(--sp-7) var(--sp-3);
   background: color-mix(in srgb, var(--bg) 82%, transparent);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   border-bottom: 0.5px solid var(--border);
 }
-.day-head-top { gap: 9px; }
+.day-head-top { gap: var(--sp-2); }
 .day-head-top .dh-swatch { width: 8px; height: 8px; }
 .day-head-top .dh-title {
   font-size: 24px;
@@ -244,21 +244,21 @@ body {
 }
 .day-head-top .dh-date { font-size: 12.5px; font-weight: 500; color: var(--text-faint); }
 .day-head-top .dh-edit-rhythm {
-  padding: 4px 9px;
+  padding: var(--sp-1) var(--sp-2);
   border-radius: 8px;
   color: var(--text-muted);
   font-size: 11.5px;
   font-weight: 550;
 }
 .day-stats {
-  margin-top: 14px;
-  padding-top: 11px;
+  margin-top: var(--sp-3h);
+  padding-top: var(--sp-3);
   border-top: 0.5px solid var(--border);
 }
 .day-stats .st-num { font-size: 14px; font-weight: 620; letter-spacing: -0.01em; }
 .day-stats .st-cap { font-size: 10px; color: var(--text-faint); }
 .day-cards {
-  padding: 14px 28px 112px;
+  padding: var(--sp-3h) var(--sp-7) 112px;
   gap: var(--density-card-gap);
 }
 .act-card {
@@ -276,10 +276,10 @@ body {
 .act-card.diff-changed { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .act-title { font-size: 15.5px; font-weight: 600; letter-spacing: -0.012em; line-height: 1.35; }
 .act-time { font-size: 11.5px; font-weight: 600; color: var(--text-faint); }
-.act-type { padding: 2px 7px; font-size: 10.5px; font-weight: 600; }
+.act-type { padding: var(--sp-0) var(--sp-2); font-size: 10.5px; font-weight: 600; }
 .act-edit-btn {
   opacity: 0;
-  padding: 4px 8px;
+  padding: var(--sp-1) var(--sp-2);
   border-radius: var(--r-full);
   background: var(--bg);
   color: var(--text-muted);
@@ -288,7 +288,7 @@ body {
 }
 .plan-doc-col .act-edit-btn, .mobile-plan-doc .act-edit-btn, .cbp-plan .act-edit-btn { opacity: 1; }
 .act-route {
-  padding: 9px 10px;
+  padding: var(--sp-2) var(--sp-2h);
   border: 0;
   border-radius: 10px;
   background: var(--bg);
@@ -308,7 +308,7 @@ body {
   transform: translateX(-50%);
   width: min(720px, calc(100% - 28px));
   height: auto;
-  padding: 5px;
+  padding: var(--sp-1);
   border: 0.5px solid var(--glass-border);
   border-radius: 24px;
   background: var(--glass-bg-strong);
@@ -322,7 +322,7 @@ body {
   border: 0;
   border-radius: 19px;
   background: transparent;
-  padding: 5px 4px 5px 12px;
+  padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-3);
   box-shadow: none;
 }
 .plan-command .composer:focus-within { border: 0; box-shadow: none; }
@@ -330,7 +330,7 @@ body {
 .plan-command .composer-hint { display: none; }
 .plan-command .plan-chat-btn {
   height: 36px;
-  padding: 0 12px;
+  padding: 0 var(--sp-3);
   border: 0;
   border-radius: 18px;
   background: var(--surface);
@@ -342,7 +342,7 @@ body {
 .plan-doc-col .panel-scroll { padding-bottom: 100px; }
 
 /* ---------- 对话：居中消息流 + 浮动输入 ---------- */
-.wb-body.mode-chat { background: var(--surface); padding: 8px; }
+.wb-body.mode-chat { background: var(--surface); padding: var(--sp-2); }
 .chat-mode-col {
   max-width: 820px;
   height: 100%;
@@ -355,7 +355,7 @@ body {
   flex-direction: column;
 }
 .chat-mode-col > .chat-pane { flex: 1 1 auto; min-height: 0; }
-.chat-daystrip { padding: 10px 16px; border-bottom: 0.5px solid var(--border); background: transparent; }
+.chat-daystrip { padding: var(--sp-2h) var(--sp-4); border-bottom: 0.5px solid var(--border); background: transparent; }
 .cds-progress { font-size: 11px; }
 .cds-bars i { height: 3px; width: 12px; }
 .cds-day {
@@ -381,9 +381,9 @@ body {
   font-weight: 600;
 }
 .chat-pane { background: var(--bg); }
-.chat-scroll { padding: 18px 26px 10px; gap: 18px; }
+.chat-scroll { padding: var(--sp-4h) var(--sp-6h) var(--sp-2h); gap: var(--sp-4h); }
 .msg-user .bubble {
-  padding: 10px 14px;
+  padding: var(--sp-2h) var(--sp-3h);
   border: 0;
   border-radius: 18px 18px 4px 18px;
   background: var(--primary);
@@ -403,12 +403,12 @@ body {
 .msg-ai .md-body h4 { font-size: 14px; font-weight: 650; }
 .msg-ai .msg-time { color: var(--text-faint); }
 .chat-pane .composer-wrap {
-  padding: 10px 18px 14px;
+  padding: var(--sp-2h) var(--sp-4h) var(--sp-3h);
   border: 0;
   background: transparent;
 }
 .chat-pane .composer {
-  padding: 6px 6px 6px 14px;
+  padding: var(--sp-1h) var(--sp-1h) var(--sp-1h) var(--sp-3h);
   border: 0.5px solid var(--border);
   border-radius: 22px;
   background: var(--surface);
@@ -437,7 +437,7 @@ body {
 .chat-book-panel { width: 520px; }
 .chat-drawer-head, .cbp-head, .map-chat-head {
   height: 50px;
-  padding: 0 12px 0 16px;
+  padding: 0 var(--sp-3) 0 var(--sp-4);
   border-bottom: 0.5px solid var(--border);
   background: transparent;
 }
@@ -456,7 +456,7 @@ body {
   backdrop-filter: var(--glass-blur);
   box-shadow: var(--shadow-md);
 }
-.mt-row { gap: 2px; padding: 3px; }
+.mt-row { gap: var(--sp-0); padding: var(--sp-1); }
 .mt-layers button { border-radius: 8px; }
 .mt-count { background: transparent; }
 .map-controls-tr .map-ctrl-group {
@@ -516,7 +516,7 @@ body {
 
 /* ---------- 移动：iOS 大标题 / 玻璃 Tab ---------- */
 @media (max-width: 767px) {
-  .topbar { height: 52px; padding: 0 12px; gap: 8px; }
+  .topbar { height: 52px; padding: 0 var(--sp-3); gap: var(--sp-2); }
   .topbar-modes { display: none !important; }
   .topbar-actions { margin-left: auto; }
   .topbar-brand .logo { width: 30px; height: 30px; border-radius: 10px; }
@@ -525,15 +525,15 @@ body {
   .wb-main { border-radius: 0; box-shadow: none; }
   .wb-body.mode-chat { padding: 0; background: var(--bg); }
   .chat-mode-col { border-radius: 0; box-shadow: none; max-width: none; }
-  .chat-scroll { padding: 12px 16px 6px; gap: 14px; }
-  .chat-daystrip { padding: 6px 10px; }
-  .plan-doc-col .day-head, .mobile-plan-doc .day-head { padding: 18px 16px 10px; }
+  .chat-scroll { padding: var(--sp-3) var(--sp-4) var(--sp-1h); gap: var(--sp-3h); }
+  .chat-daystrip { padding: var(--sp-1h) var(--sp-2h); }
+  .plan-doc-col .day-head, .mobile-plan-doc .day-head { padding: var(--sp-4h) var(--sp-4) var(--sp-2h); }
   .day-head-top .dh-title { font-size: 22px; }
-  .day-cards { padding: 12px 14px 96px; gap: 7px; }
+  .day-cards { padding: var(--sp-3) var(--sp-3h) 96px; gap: var(--sp-2); }
   .act-card { padding: var(--density-card-pad); border-radius: var(--r-6); }
   .act-title { font-size: 15px; }
   .plan-doc-col .panel-scroll { padding-bottom: 92px; }
-  .mobile-plan-command { padding: 8px 14px calc(12px + var(--safe-bottom)); }
+  .mobile-plan-command { padding: var(--sp-2) var(--sp-3h) calc(12px + var(--safe-bottom)); }
   .mobile-plan-command button {
     border: 0.5px solid var(--glass-border);
     border-radius: 18px;
@@ -544,13 +544,13 @@ body {
   }
   .mobile-tabbar {
     height: calc(56px + var(--safe-bottom));
-    padding: 5px 8px calc(5px + var(--safe-bottom));
+    padding: var(--sp-1) var(--sp-2) calc(var(--sp-1) + var(--safe-bottom));
     border-top: 0.5px solid var(--border);
     background: var(--glass-bg);
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
   }
-  .mtab { font-size: 10px; font-weight: 550; gap: 2px; }
+  .mtab { font-size: 10px; font-weight: 550; gap: var(--sp-0); }
   .mtab .od-icon { --od-icon-size: 22px; }
   .mtab.active { color: var(--primary); }
   .mtab.active .od-icon { transform: translateY(-1px); }
@@ -568,7 +568,10 @@ body {
   from { opacity: 0; transform: translateX(16px); }
   to { opacity: 1; transform: translateX(0); }
 }
-.plan-body, .chat-mode-col { animation: apple-view-in 220ms var(--ease-apple) both; }
+/* 不加 fill-mode：`both` 会让 transform/opacity 动画永久保留，形成 stacking
+   context，把抽屉（z 60）压在浮动指令栏（z 55）下面，确认卡按钮点不到。
+   动画终态与自然状态一致，去掉 `both` 视觉无差。 */
+.plan-body, .chat-mode-col { animation: apple-view-in 220ms var(--ease-apple); }
 .chat-drawer, .chat-book-panel, .map-chat-panel { animation: apple-panel-in 250ms var(--ease-spring) both; }
 .map-mode-panel { animation: apple-view-in 200ms var(--ease-apple) both; }
 

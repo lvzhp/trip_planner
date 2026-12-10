@@ -17,7 +17,7 @@ class ContextTag(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["stop", "activity", "day", "rhythm", "assumption", "conflict"] = "stop"
+    kind: Literal["stop", "activity", "day", "rhythm", "assumption", "conflict", "quote"] = "stop"
     id: str | None = None
     label: str
     day_index: int | None = None
