@@ -267,6 +267,16 @@ body.list-page {
 .empty-state .es-extra {
   width: 100%;
 }
+/* 列表空态复用 EmptyState，但沿用原来的居中排布 */
+.list-empty.empty-state {
+  align-items: center;
+  text-align: center;
+  gap: var(--sp-3);
+  padding: var(--sp-8) var(--sp-4);
+  margin-block-start: 0;
+  max-width: none;
+}
+.list-empty .es-action { display: flex; justify-content: center; }
 .chat-empty .ce-logo {
   width: 42px;
   height: 42px;
@@ -384,6 +394,12 @@ body.list-page {
 @keyframes md-block-in {
   from { opacity: 0; transform: translateY(2px); }
   to { opacity: 1; transform: none; }
+}
+/* V2.4：最后一块里未闭合的 Markdown 尾部渲染为透明（占位、不参与解析） */
+.md-tail-hidden {
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
 }
 
 /* ---------- 回合完成 / 停止（V1 / F4） ---------- */
@@ -763,16 +779,35 @@ body.panel-collapsed .map-controls-tr {
   gap: var(--sp-3);
 }
 .wbfs-map {
+  position: relative;
+  overflow: hidden;
   flex: 1 1 auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--sp-2);
   border-radius: var(--r-lg);
-  background: var(--surface);
+  background: var(--surface-2);
   color: var(--text-muted);
   font-size: var(--fs-13);
 }
+/* V6：地图占位 = --surface-2 底 + 一条扫光（只动 transform） */
+.wbfs-sweep {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--bg) 70%, transparent),
+    transparent
+  );
+  transform: translateX(-100%);
+  animation: wbfs-sweep var(--dur-shimmer) linear infinite;
+}
+@keyframes wbfs-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+.wbfs-map-label { position: relative; z-index: 1; }
 .wbfs-panel {
   flex: 0 0 var(--panel-w);
   display: flex;
@@ -795,13 +830,16 @@ body.panel-collapsed .map-controls-tr {
 .wbfs-day { height: 34px; width: 62%; }
 .wbfs-stats { display: flex; gap: var(--sp-2); }
 .wbfs-stats i { flex: 1; height: 16px; }
-.wbfs-card {
+/* V6：3 张卡骨架复用 skeleton-row 基底，只加纵向排布 */
+.skeleton-row.wbfs-card {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: var(--sp-1h);
   padding: var(--sp-3);
   border-radius: var(--r-md);
   border: 1px solid var(--border);
+  background: var(--bg);
 }
 .wbfs-card i:first-child { height: 16px; width: 48%; }
 .wbfs-card i:nth-child(2) { height: 12px; width: 82%; }
@@ -824,25 +862,44 @@ body.panel-collapsed .map-controls-tr {
   backdrop-filter: blur(1px);
   pointer-events: none;
 }
-.map-skeleton-card {
+.map-skeleton-card.empty-state {
+  align-items: center;
+  text-align: center;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-4h) var(--sp-5);
+  max-width: none;
   width: min(360px, calc(100% - 48px));
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-md);
-  padding: var(--sp-4h) var(--sp-5);
 }
-.map-skeleton-card .sk-title {
+.map-skeleton-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary-100);
+  color: var(--primary);
+}
+.map-skeleton-icon .od-icon { --od-icon-size: 20px; }
+.map-skeleton-card .es-title {
+  margin: 0;
   font-size: var(--fs-14);
   font-weight: 700;
 }
-.map-skeleton-card .sk-sub {
+.map-skeleton-card .es-sub {
   margin-top: var(--sp-1);
+  max-width: none;
   font-size: var(--fs-12);
   color: var(--text-muted);
   line-height: 1.5;
 }
 .map-skeleton-card .sk-bars {
+  width: 100%;
   display: flex;
   gap: var(--sp-1h);
   margin-top: var(--sp-3h);
@@ -1232,6 +1289,15 @@ body.panel-collapsed .map-controls-tr {
   gap: var(--sp-2);
   font-size: var(--fs-16);
   font-weight: 700;
+  /* F12：长按标题进入调试视图——避免长按选中文字 */
+  user-select: none;
+  touch-action: manipulation;
+  cursor: default;
+}
+.settings-title:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: var(--r-xs);
 }
 .settings-title .od-icon {
   --od-icon-size: 18px;

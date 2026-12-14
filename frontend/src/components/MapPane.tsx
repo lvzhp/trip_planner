@@ -15,6 +15,7 @@ import type { CandidatePlace } from '../types'
 import { onClearLegHighlight, onFitMapView, onFocusPlace, onHighlightLeg } from '../lib/mapBridge'
 import { MapToolbar } from './MapToolbar'
 import { LegInfoBar } from './DistanceRow'
+import { EmptyState } from './EmptyState'
 import type { Day, DiffEntry, Trip } from '../types'
 
 interface Props {
@@ -543,13 +544,21 @@ export function MapPane({ mapRef, onMarkerClick, onBlankClick, compact = false, 
           // paddingRight: 384 会把内容宽度压成 0（N1 的真正原因）
           style={{ inset: 0 }}
         >
-          <div className="map-skeleton-card">
-            <div className="sk-title">正在准备地图</div>
-            <div className="sk-sub">先回答几个问题，AI 会检索地点并绘制路线</div>
-            <div className="sk-bars">
-              <i /><i /><i />
-            </div>
-          </div>
+          <EmptyState
+            className="map-skeleton-card"
+            illustration={
+              <span className="map-skeleton-icon">
+                <Icon name="map" />
+              </span>
+            }
+            title="正在准备地图"
+            sub="先回答几个问题，AI 会检索地点并绘制路线"
+            extra={
+              <div className="sk-bars">
+                <i /><i /><i />
+              </div>
+            }
+          />
         </div>
       )}
 

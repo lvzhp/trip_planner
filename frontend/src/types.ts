@@ -41,6 +41,8 @@ export type EventType =
   | 'pending_patch'
   /** 用户取消了挂起的破坏性变更 */
   | 'pending_patch_cancelled'
+  /** V2：流式 token 增量（seq=0，不落库；完整 message 到达后替换） */
+  | 'token'
 
 export interface PoiRef {
   name: string

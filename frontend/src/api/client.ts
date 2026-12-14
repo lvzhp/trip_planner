@@ -158,6 +158,12 @@ export const api = {
       `/trips/${id}/pending-patches/${pendingId}/cancel`,
       { method: 'POST', body: '{}' },
     ),
+  /** F3：停止生成后写一条可回放的 system 事件「已停止 · 保留已生成的 N 段」 */
+  stopTurn: (id: string, turnId: string, segments: number) =>
+    request<{ ok?: boolean; event?: SseEvent }>(
+      `/trips/${id}/turns/${turnId}/stop`,
+      { method: 'POST', body: JSON.stringify({ segments }) },
+    ),
   settings: () => request<RuntimeSettings>('/settings'),
   updateSettings: (payload: {
     values?: Record<string, any>

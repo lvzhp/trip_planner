@@ -5,6 +5,7 @@ import { useAppStore } from '../stores/appStore'
 import { useUiStore } from '../stores/uiStore'
 import { fmtDate, relativeTime } from '../lib/format'
 import { Icon } from '../lib/icons'
+import { EmptyState } from '../components/EmptyState'
 import { renderThumbSvg } from '../map/MapCanvas'
 
 export function TripList() {
@@ -81,14 +82,19 @@ export function TripList() {
         )}
 
         {!loading && !error && trips.length === 0 && (
-          <div className="list-empty">
-            <span className="list-empty-icon"><Icon name="plus" /></span>
-            <h2>创建你的第一个行程</h2>
-            <p>从一句话开始，AI 帮你查信息、排天数、订路线</p>
-            <button className="btn btn-primary btn-lg" type="button" onClick={onNew} disabled={creating}>
-              <Icon name="plus" /> {creating ? '正在创建…' : '新建行程'}
-            </button>
-          </div>
+          <EmptyState
+            className="list-empty"
+            illustration={
+              <span className="list-empty-icon"><Icon name="plus" /></span>
+            }
+            title="创建你的第一个行程"
+            sub="从一句话开始，AI 帮你查信息、排天数、订路线"
+            action={
+              <button className="btn btn-primary btn-lg" type="button" onClick={onNew} disabled={creating}>
+                <Icon name="plus" /> {creating ? '正在创建…' : '新建行程'}
+              </button>
+            }
+          />
         )}
 
         {!loading && !error && trips.length > 0 && (

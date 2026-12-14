@@ -37,7 +37,9 @@ interface TripState {
   /** 用户主动停止生成：对话里给一条「已停止」系统提示（M12） */
   stopped: boolean
   /** 真流式 token 缓冲（H19）：只存当前回合，不写入 events */
-  streaming: { turnId: string; text: string } | null
+  streaming: { turnId: string; text: string; gen: number } | null
+  /** V2：流式代际计数。新 turn / 停止时 +1，旧的解析任务与迟到 delta 作废。 */
+  streamGen: number
   diffTags: Record<string, string>
   changedDays: number[]
   /** F6：最近一个发生写入的 live 回合；只用于回合变更确认条 */
@@ -140,6 +142,7 @@ export const useTripStore = create<TripState>((set, get) => ({
   syncFailCount: 0,
   stopped: false,
   streaming: null,
+  streamGen: 0,
   diffTags: {},
   changedDays: [],
   changesTurnId: null,
@@ -457,12 +460,22 @@ export const useTripStore = create<TripState>((set, get) => ({
   applyEvent: (event, live = true) => {
     if (event.seq > 0 && get().events.some(e => e.seq === event.seq)) return
     // 流式 token 不进 events（否则每条 token 都触发整列表重建）；只更新缓冲。
-    if (event.type === 'message' && event.payload?.partial) {
+    // V2：token 事件（新协议）与旧 message.partial 都收；gen 不匹配的迟到 delta 丢弃。
+    if (
+      (event.type === 'token' || event.type === 'message') &&
+      event.payload?.partial
+    ) {
       const turnId = event.turnId || 'turn'
       set(state => ({
         streaming: {
           turnId,
-          text: (state.streaming?.turnId === turnId ? state.streaming.text : '') + (event.payload?.text || ''),
+          gen: state.streamGen,
+          text:
+            state.streaming &&
+            state.streaming.turnId === turnId &&
+            state.streaming.gen === state.streamGen
+              ? state.streaming.text + (event.payload?.text || '')
+              : event.payload?.text || '',
         },
       }))
       return
@@ -536,7 +549,9 @@ export const useTripStore = create<TripState>((set, get) => ({
     if (!tripId || sending) return
     controller = new AbortController()
     const signal = controller.signal
-    set({ sending: true, sendError: null, stopped: false, streaming: null })
+    // V2：新 turn 开启新一代流式；旧代的迟到事件在 onEvent 里直接丢弃
+    const gen = get().streamGen + 1
+    set({ sending: true, sendError: null, stopped: false, streaming: null, streamGen: gen })
     let sawEvent = false
     let retried = false
     try {
@@ -545,6 +560,7 @@ export const useTripStore = create<TripState>((set, get) => ({
           await streamChat(tripId, body, {
             signal,
             onEvent: event => {
+              if (get().streamGen !== gen) return
               sawEvent = true
               get().applyEvent(event, true)
             },
@@ -585,11 +601,15 @@ export const useTripStore = create<TripState>((set, get) => ({
     if (!tripId || sending) return false
     controller = new AbortController()
     const signal = controller.signal
-    set({ sending: true, sendError: null, stopped: false, streaming: null })
+    const gen = get().streamGen + 1
+    set({ sending: true, sendError: null, stopped: false, streaming: null, streamGen: gen })
     try {
       await resumeTurn(tripId, turnId, {
         signal,
-        onEvent: event => get().applyEvent(event, true),
+        onEvent: event => {
+          if (get().streamGen !== gen) return
+          get().applyEvent(event, true)
+        },
       })
       return true
     } catch (err) {
@@ -607,10 +627,30 @@ export const useTripStore = create<TripState>((set, get) => ({
   },
 
   stop: () => {
+    const { streaming, tripId, events, streamGen } = get()
     controller?.abort()
     controller = null
-    // 停止不是失败：给用户一条可见的「已停止」，并允许继续补充指令
-    set({ sending: false, stopped: true, streaming: null })
+    const turnId =
+      streaming?.turnId ||
+      [...events].reverse().find(event => event.turnId)?.turnId ||
+      null
+    const segments = streaming?.text
+      ? streaming.text.split(/\n\s*\n/).filter(part => part.trim()).length
+      : 0
+    // 停止不是失败：给用户一条可见的「已停止」，并允许继续补充指令（M12）
+    // V2：代际 +1，旧流式的迟到 delta 作废
+    set({ sending: false, stopped: true, streaming: null, streamGen: streamGen + 1 })
+    // F3：把「已停止 · 保留已生成的 N 段」写进事件流，刷新/回放不丢
+    if (tripId && turnId) {
+      void api
+        .stopTurn(tripId, turnId, segments)
+        .then(response => {
+          if (response?.event) get().applyEvent(response.event, true)
+        })
+        .catch(() => {
+          /* 停止记录失败不阻塞用户；已生成内容仍保留在本地 */
+        })
+    }
   },
 
   clearDiff: () => set({ diffTags: {}, changedDays: [], changesTurnId: null }),

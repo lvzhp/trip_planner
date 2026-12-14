@@ -107,7 +107,7 @@ time,
 .rd-count,
 .sk-input-date {
   font-variant-numeric: tabular-nums slashed-zero;
-  font-feature-settings: "tnum" 1, "zero" 1;
+  font-feature-settings: var(--font-num);
 }
 
 button {

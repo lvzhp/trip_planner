@@ -652,13 +652,14 @@ class AgentLoop:
     def _partial_event(
         self, trip_id: str, turn_id: str, text: str, message_id: str
     ) -> SseEvent:
-        """token 流式的临时事件：不落库（seq=0），断线重放靠最终的完整 message。
+        """V2：流式 token 事件（EventType.TOKEN），不落库（seq=0）。
 
-        前端按 `partial: true` 累加到当前流式气泡；完整消息到达后替换它。
+        带 turn_id + message_id；完整 message 到达后替换流式气泡。
+        前端 applyEvent 把 payload.text 累加到当前流式缓冲。
         """
         return SseEvent(
             seq=0,
-            type=EventType.MESSAGE,
+            type=EventType.TOKEN,
             payload={
                 "role": "assistant",
                 "text": text,

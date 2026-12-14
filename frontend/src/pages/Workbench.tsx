@@ -714,15 +714,15 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
       <div className="workbench" aria-busy="true">
         <Topbar readonly={readonly} onExport={onExport} onMobileMenu={() => setMobileMenu(v => !v)} menuButtonRef={mobileMenuBtnRef} />
         <div className="wb-first-skeleton">
-          <div className="wbfs-map">
-            <span className="spinner spinner-sm" />
-            <span>地图加载中…</span>
+          <div className="wbfs-map" aria-hidden="true">
+            <span className="wbfs-sweep" />
+            <span className="wbfs-map-label">地图加载中…</span>
           </div>
-          <div className="wbfs-panel">
+          <div className="wbfs-panel" aria-hidden="true">
             <div className="wbfs-day" />
             <div className="wbfs-stats"><i /><i /><i /></div>
             {[0, 1, 2].map(index => (
-              <div className="wbfs-card" key={index}>
+              <div className="skeleton-row wbfs-card" key={index}>
                 <i />
                 <i />
                 <i />

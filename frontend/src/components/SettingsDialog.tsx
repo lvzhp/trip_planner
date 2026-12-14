@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
 import type { IntegrationCheck, RuntimeSettings, UserProfile } from '../types'
 import { useAppStore } from '../stores/appStore'
@@ -76,6 +76,26 @@ export function SettingsDialog() {
   const clientConfigOverride = useAppStore(s => s.clientConfigOverride)
   const setClientConfigOverride = useAppStore(s => s.setClientConfigOverride)
   const [overrideText, setOverrideText] = useState('')
+  // F12：调试视图默认隐藏，长按标题进入（避免普通用户误改 client config）
+  const [debugOpen, setDebugOpen] = useState(false)
+  const debugTimer = useRef<number | null>(null)
+  const clearDebugPress = () => {
+    if (debugTimer.current != null) {
+      window.clearTimeout(debugTimer.current)
+      debugTimer.current = null
+    }
+  }
+  const startDebugPress = () => {
+    clearDebugPress()
+    debugTimer.current = window.setTimeout(() => {
+      debugTimer.current = null
+      setDebugOpen(true)
+    }, 600)
+  }
+  useEffect(() => clearDebugPress, [])
+  useEffect(() => {
+    if (!open) setDebugOpen(false)
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -281,7 +301,23 @@ export function SettingsDialog() {
       <div className="settings-modal" role="dialog" aria-modal="true" aria-label="接入与设置">
         <div className="settings-head">
           <div>
-            <div className="settings-title">
+            <div
+              className="settings-title"
+              title="长按进入调试视图"
+              role="button"
+              tabIndex={0}
+              onPointerDown={startDebugPress}
+              onPointerUp={clearDebugPress}
+              onPointerLeave={clearDebugPress}
+              onPointerCancel={clearDebugPress}
+              onContextMenu={event => event.preventDefault()}
+              onKeyDown={event => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  setDebugOpen(value => !value)
+                }
+              }}
+            >
               <Icon name="settings" /> 接入与设置
             </div>
             <div className="settings-sub">
@@ -679,6 +715,7 @@ export function SettingsDialog() {
               {!profile && <div className="settings-note"><Icon name="info" /> 偏好档案暂不可用。</div>}
             </section>
 
+            {debugOpen && (
             <section className="settings-section">
               <h3>调试</h3>
               <p className="settings-hint">
@@ -717,6 +754,7 @@ export function SettingsDialog() {
                 </span>
               </div>
             </section>
+            )}
 
             {check && (
               <section className="settings-section">

@@ -809,6 +809,41 @@ async def resume_turn(request: Request, trip_id: str, turn_id: str):
     return _sse_response(request, trip_id, _loop(request).resume(trip, turn))
 
 
+@router.post("/trips/{trip_id}/turns/{turn_id}/stop")
+async def stop_turn(request: Request, trip_id: str, turn_id: str, body: dict[str, Any] | None = None):
+    """F3：停止生成后写一条可回放的 system 事件「已停止 · 保留已生成的 N 段」。"""
+    db = _db(request)
+    trip = await db.get_trip(trip_id)
+    if trip is None:
+        raise HTTPException(404, "trip not found")
+    try:
+        segments = max(0, int((body or {}).get("segments") or 0))
+    except (TypeError, ValueError):
+        segments = 0
+    text = (
+        f"已停止 · 保留已生成的 {segments} 段"
+        if segments > 0
+        else "已停止 · 已生成的内容已保留"
+    )
+    events = await db.get_events_after(trip_id, 0)
+    for event in events:
+        if (
+            event.type == EventType.SYSTEM_MESSAGE
+            and (event.payload or {}).get("stopped_turn_id") == turn_id
+        ):
+            # 幂等：同回合重复点停止不重复写
+            return to_camel({"ok": True, "event": event.model_dump(mode="json")})
+    event = await system_message(
+        db,
+        trip_id,
+        text,
+        kind="stopped",
+        stopped_turn_id=turn_id,
+        segments=segments,
+    )
+    return to_camel({"ok": True, "event": event.model_dump(mode="json")})
+
+
 # --------------------------------------------------------------------------
 # guide (攻略层 · docs/07 §9)
 # --------------------------------------------------------------------------

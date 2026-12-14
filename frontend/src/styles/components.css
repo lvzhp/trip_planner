@@ -574,15 +574,6 @@ body.splitting iframe, body.splitting .map-canvas { pointer-events: none; }
   backdrop-filter: blur(1px);
 }
 [data-theme="dark"] .map-skeleton { background: rgba(14, 20, 24, .72); }
-.map-skeleton-card {
-  background: var(--bg);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-md);
-  padding: var(--sp-5) var(--sp-7);
-  display: flex; flex-direction: column; align-items: center; gap: var(--sp-3);
-}
-.map-skeleton-card .sk-title { font-size: var(--fs-14); font-weight: 600; }
-.map-skeleton-card .sk-sub { font-size: var(--fs-12); color: var(--text-muted); }
 .sk-line {
   height: 8px; border-radius: var(--r-1);
   background: linear-gradient(90deg, var(--surface-2) 25%, var(--border) 50%, var(--surface-2) 75%);

@@ -36,6 +36,8 @@ class EventType(StrEnum):
     PENDING_PATCH = "pending_patch"
     #: 用户取消了一条挂起的破坏性变更
     PENDING_PATCH_CANCELLED = "pending_patch_cancelled"
+    #: V2：流式 token 增量（不落库，seq=0；完整 message 到达后替换）
+    TOKEN = "token"
 
 
 class SseEvent(BaseModel):

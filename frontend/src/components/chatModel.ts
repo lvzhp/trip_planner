@@ -71,6 +71,8 @@ export interface ChatSystemItem {
   text: string
   at?: string
   variant?: string
+  /** F3：停止事件对应的被停止回合（用于和本地临时停止行去重） */
+  stoppedTurnId?: string | null
   seq: number
 }
 /** 当天行程卡（S4 的核心交互物，04 §3）；同一张卡按天原位更新。 */
@@ -203,6 +205,7 @@ export function buildChatItems(events: SseEvent[]): ChatItem[] {
           text,
           at: p.at,
           variant: p.kind || p.variant,
+          stoppedTurnId: p.stoppedTurnId ?? p.stopped_turn_id ?? null,
           seq: ev.seq,
         })
       }

@@ -227,6 +227,11 @@ export function ChatPane({
     }
     return null
   }, [events])
+  // F3：停止事件已落进事件流时，不再显示本地临时行（避免两条重复）
+  const hasStoppedEvent = useMemo(
+    () => items.some(item => item.kind === 'system' && item.variant === 'stopped'),
+    [items],
+  )
   const continueStopped = () => {
     if (lastTurnId) {
       void useTripStore.getState().resume(lastTurnId)
@@ -454,6 +459,25 @@ export function ChatPane({
               />
             )
           if (item.kind === 'thinking') return <ThinkingNote key={item.key} text={item.text} />
+          if (item.kind === 'system' && item.variant === 'stopped') {
+            // F3：停止事件已落进事件流（刷新/回放都在）；动作按钮挂在同一条上
+            return (
+              <div className="system-turn-row stopped-row" key={item.key} role="status">
+                <Icon name="stop" />
+                <span>{item.text}</span>
+                <button type="button" className="system-turn-action" onClick={continueStopped}>
+                  继续
+                </button>
+                <button
+                  type="button"
+                  className="system-turn-action"
+                  onClick={() => onSend('请重新生成上一条回复，不要沿用上次被中断的版本。')}
+                >
+                  重新生成
+                </button>
+              </div>
+            )
+          }
           if (item.kind === 'system') {
             // 连续多条系统提示折成一组（04 §6）
             const grouped = [item]
@@ -530,11 +554,11 @@ export function ChatPane({
               <Icon name="sparkle" />
             </span>
             <div style={{ minWidth: 0, flex: 1 }}>
-              <StreamingMarkdown text={streaming.text} />
+              <StreamingMarkdown text={streaming.text} generation={streaming.gen} />
             </div>
           </div>
         )}
-        {stopped && !sending && (
+        {stopped && !sending && !hasStoppedEvent && (
           <div className="system-turn-row stopped-row" role="status">
             <Icon name="stop" />
             <span>已停止生成 · 已生成的内容已保留</span>

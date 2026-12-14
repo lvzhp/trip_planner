@@ -3,24 +3,49 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
 /**
- * 流式 token 的尾部稳定化（H19）：
- * - 协议块（<ask_user>）在完整消息到达前不渲染，避免用户看到半截 JSON；
- * - 未闭合的 ``` / ** / ` 先补上闭合符，避免整段渲染成裸标记。
- * 最终完整消息会替换这段预览，所以这里只求「不闪、不脏」。
+ * V2：流式最后一块的尾部处理（docs/optimization/02-motion.md V2.4）。
+ * 把最后一块里未闭合的 ``` / ~~~ 围栏、**、单反引号、没写完的表格行尾
+ * 切出来单独渲染为 `opacity: 0`——不显示半截 Markdown 标记，也不提前把
+ * 未完成的内容当成已闭合格式。协议块 <ask_user> 在完整消息到达前整段隐藏。
  */
-export function stabilizePartialMarkdown(text: string): string {
-  let out = text
-  const askIndex = out.search(/<ask_user[\s>]/i)
-  if (askIndex >= 0) out = out.slice(0, askIndex)
+export function splitMarkdownTail(text: string): { visible: string; hidden: string } {
+  let src = text
+  const askIndex = src.search(/<ask_user[\s>]/i)
+  if (askIndex >= 0) src = src.slice(0, askIndex)
   for (const fence of ['```', '~~~']) {
-    const count = out.split(fence).length - 1
-    if (count % 2 === 1) out += `\n${fence}`
+    const count = src.split(fence).length - 1
+    if (count % 2 === 1) {
+      const open = src.lastIndexOf(fence)
+      return { visible: src.slice(0, open), hidden: src.slice(open) }
+    }
   }
-  const boldCount = (out.match(/\*\*/g) || []).length
-  if (boldCount % 2 === 1) out += '**'
-  const codeCount = (out.match(/(?<!\\)`/g) || []).length
-  if (codeCount % 2 === 1) out += '`'
-  return out
+  const boldCount = (src.match(/\*\*/g) || []).length
+  if (boldCount % 2 === 1) {
+    const open = src.lastIndexOf('**')
+    return { visible: src.slice(0, open), hidden: src.slice(open) }
+  }
+  const backticks: number[] = []
+  for (let i = 0; i < src.length; i += 1) {
+    if (src[i] !== '`' || src[i - 1] === '\\') continue
+    if (src[i - 1] === '`' || src[i + 1] === '`') continue
+    backticks.push(i)
+  }
+  if (backticks.length % 2 === 1) {
+    const open = backticks[backticks.length - 1]
+    return { visible: src.slice(0, open), hidden: src.slice(open) }
+  }
+  const lines = src.split('\n')
+  const lastLine = lines[lines.length - 1]
+  if (lastLine.trimStart().startsWith('|') && !lastLine.trimEnd().endsWith('|')) {
+    const lastPipe = lastLine.lastIndexOf('|')
+    if (lastPipe >= 0) {
+      return {
+        visible: [...lines.slice(0, -1), lastLine.slice(0, lastPipe + 1)].join('\n'),
+        hidden: lastLine.slice(lastPipe + 1),
+      }
+    }
+  }
+  return { visible: src, hidden: '' }
 }
 
 /**
@@ -66,19 +91,14 @@ export function splitMarkdownBlocks(input: string): { text: string; complete: bo
  */
 export const Markdown = memo(function Markdown({
   children,
-  streaming = false,
 }: {
   children: string
   streaming?: boolean
 }) {
-  const text = useMemo(
-    () => (streaming ? stabilizePartialMarkdown(children) : children),
-    [children, streaming],
-  )
   return (
-    <div className={`md-body${streaming ? ' md-streaming' : ''}`}>
+    <div className="md-body">
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-        {text}
+        {children}
       </ReactMarkdown>
     </div>
   )
@@ -87,33 +107,54 @@ export const Markdown = memo(function Markdown({
 /**
  * 已完成块只解析一次；流式时只有最后一块随 token 变化（V2）。
  * 每块淡入用 --dur-fast，不做逐字打字机。
+ * 最后一块的未闭合尾部不进 Markdown 解析，另以 opacity:0 占位（V2.4）。
  */
 const MarkdownBlock = memo(function MarkdownBlock({
   text,
   partial,
+  generation,
 }: {
   text: string
   partial: boolean
+  generation: number
 }) {
-  const body = useMemo(
-    () => (partial ? stabilizePartialMarkdown(text) : text),
+  const { visible, hidden } = useMemo(
+    () => (partial ? splitMarkdownTail(text) : { visible: text, hidden: '' }),
     [text, partial],
   )
   return (
-    <div className="md-block">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-        {body}
-      </ReactMarkdown>
+    <div className="md-block" data-gen={generation}>
+      {visible.trim() && (
+        <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+          {visible}
+        </ReactMarkdown>
+      )}
+      {hidden && (
+        <span className="md-tail-hidden" aria-hidden="true">
+          {hidden}
+        </span>
+      )}
     </div>
   )
 })
 
-export function StreamingMarkdown({ text }: { text: string }) {
+export function StreamingMarkdown({
+  text,
+  generation = 0,
+}: {
+  text: string
+  generation?: number
+}) {
   const blocks = useMemo(() => splitMarkdownBlocks(text), [text])
   return (
     <div className="md-body md-streaming">
       {blocks.map((block, index) => (
-        <MarkdownBlock key={index} text={block.text} partial={!block.complete} />
+        <MarkdownBlock
+          key={`${generation}-${index}`}
+          text={block.text}
+          partial={!block.complete}
+          generation={generation}
+        />
       ))}
     </div>
   )
