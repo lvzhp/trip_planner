@@ -72,8 +72,11 @@ export function AppleWorkspace({
   const dragRef = useRef<{ startY: number; startOffset: number; moved: boolean; pointerId: number } | null>(null)
 
   useEffect(() => {
-    document.body.classList.add('apple-appearance')
-    return () => document.body.classList.remove('apple-appearance')
+    // U7：外观作用域统一走 [data-appearance="apple"]，不再用皮肤 class
+    document.body.dataset.appearance = 'apple'
+    return () => {
+      delete document.body.dataset.appearance
+    }
   }, [])
 
   const day = useMemo(() => {

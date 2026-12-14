@@ -171,6 +171,13 @@ class AmapClient:
     async def search_poi(
         self, keyword: str, city: str | None, category: str | None, limit: int = 8
     ) -> list[PoiResult]:
+        pois, _ = await self.search_poi_with_total(keyword, city, category, limit)
+        return pois
+
+    async def search_poi_with_total(
+        self, keyword: str, city: str | None, category: str | None, limit: int = 8
+    ) -> tuple[list[PoiResult], int]:
+        """返回 `(可用的 POI 列表, 高德找到的总数)`，供 F1 结果摘要区分「找到 / 采用」。"""
         params: dict[str, Any] = {
             "keywords": keyword,
             "offset": min(limit, 8),
@@ -213,7 +220,12 @@ class AmapClient:
             }
             item["source_ref"] = _ref("poi", item)
             out.append(PoiResult.model_validate(item))
-        return out
+        try:
+            total = int(data.get("count") or 0)
+        except (TypeError, ValueError):
+            total = 0
+        total = max(total, len(out))
+        return out, total
 
     #: 高德 POI 大类码。攻略层的"到了怎么选"只需要这两类。
     AROUND_TYPES = {

@@ -21,6 +21,7 @@ interface Props {
 export const Composer = forwardRef<ComposerHandle | null, Props>(function Composer({ onSend, onSlash }, ref) {
   const [text, setText] = useState('')
   const taRef = useRef<HTMLTextAreaElement>(null)
+  const echoRef = useRef<HTMLDivElement>(null)
   const lastSentRef = useRef<string | null>(null)
   const chips = useUiStore(s => s.composerContext)
   const pasteMode = useUiStore(s => s.pasteMode)
@@ -78,7 +79,9 @@ export const Composer = forwardRef<ComposerHandle | null, Props>(function Compos
     if (!ta) return
     ta.style.height = 'auto'
     const max = pasteMode ? 320 : 140
-    ta.style.height = Math.min(ta.scrollHeight, max) + 'px'
+    // F10：语音 interim 回显在覆盖层里，textarea 自身 value 尚未包含它，取两者较高
+    const echoH = echoRef.current ? echoRef.current.scrollHeight : 0
+    ta.style.height = Math.min(Math.max(ta.scrollHeight, echoH), max) + 'px'
   }
 
   useImperativeHandle(ref, () => ({
@@ -97,7 +100,7 @@ export const Composer = forwardRef<ComposerHandle | null, Props>(function Compos
 
   useEffect(() => {
     grow()
-  }, [text, pasteMode])
+  }, [text, pasteMode, speech.interim])
 
   // 发送失败时把刚清空的内容回填，避免长指令丢失（审计 HIGH）
   useEffect(() => {
@@ -193,20 +196,35 @@ export const Composer = forwardRef<ComposerHandle | null, Props>(function Compos
         </div>
       )}
       <div className={`composer${sending ? ' disabled' : ''}${pasteMode ? ' paste-mode' : ''}`}>
-        <textarea
-          ref={taRef}
-          rows={pasteMode ? 6 : 1}
-          value={text}
-          placeholder={shownPlaceholder}
-          disabled={sending}
-          onChange={e => setText(e.target.value)}
-          onKeyDown={e => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault()
-              submit()
-            }
-          }}
-        />
+        <div className="composer-input-wrap">
+          <textarea
+            ref={taRef}
+            className={speech.interim ? 'echoing' : undefined}
+            rows={pasteMode ? 6 : 1}
+            value={text}
+            placeholder={speech.interim ? '' : shownPlaceholder}
+            disabled={sending}
+            onChange={e => setText(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault()
+                submit()
+              }
+            }}
+          />
+          {speech.interim && (
+            <div className="composer-echo" ref={echoRef} aria-hidden="true">
+              {text}
+              {text && (/[。！？!?，,]$/.test(text) ? '' : ' ')}
+              <span className="composer-interim">{speech.interim}</span>
+            </div>
+          )}
+        </div>
+        {speech.interim && (
+          <span className="sr-only" role="status" aria-live="polite">
+            正在识别：{speech.interim}
+          </span>
+        )}
         <button
           className={`composer-mic${speech.listening ? ' listening' : ''}`}
           type="button"
@@ -239,15 +257,13 @@ export const Composer = forwardRef<ComposerHandle | null, Props>(function Compos
           点右侧蓝色按钮发送（第一次提示，之后不再出现）
         </div>
       )}
-      {speech.interim && (
-        <div className="speech-interim" aria-live="polite">
-          <Icon name="mic" /> {speech.interim}
-        </div>
-      )}
       {speech.error && (
         <div className="speech-error" role="alert">
           <Icon name="xCircle" />
-          <span>{speech.error}</span>
+          <span>
+            {speech.error}
+            {text.trim() ? '（已保留识别内容）' : ''}
+          </span>
           <button type="button" className="btn btn-sm" onClick={toggleMic}>
             重试
           </button>

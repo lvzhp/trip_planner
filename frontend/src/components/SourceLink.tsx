@@ -19,6 +19,9 @@ export function SourceLink({
   className?: string
 }) {
   const source = parseSource(url)
+  // F8：白名单平台（高德/携程/马蜂窝）走 App 深链或系统链接唤起，其余回落网页
+  const appSource =
+    source.kind === 'amap' || source.kind === 'ctrip' || source.kind === 'mafengwo'
   return (
     <button
       type="button"
@@ -31,6 +34,7 @@ export function SourceLink({
     >
       <Icon name={source.icon} className="source-link-icon" />
       <span className="source-link-label">{label || source.label}</span>
+      <span className="source-link-app">{appSource ? '在 App 中打开' : '打开网页'}</span>
       <Icon name="arrowUpRight" className="source-link-out" />
     </button>
   )

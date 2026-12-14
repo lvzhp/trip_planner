@@ -146,18 +146,21 @@ async def test_search_poi_reuses_alias_and_single_flight(settings, db):
 
     async def fake_search(keyword, city, category, limit=8):
         calls["n"] += 1
-        return [
-            _poi(
-                "赛里木湖国家级风景名胜区",
-                "B1",
-                81.38,
-                44.61,
-                "博尔塔拉",
-                "poi:test:1",
-            )
-        ]
+        return (
+            [
+                _poi(
+                    "赛里木湖国家级风景名胜区",
+                    "B1",
+                    81.38,
+                    44.61,
+                    "博尔塔拉",
+                    "poi:test:1",
+                )
+            ],
+            12,
+        )
 
-    registry.amap.search_poi = fake_search  # type: ignore[assignment]
+    registry.amap.search_poi_with_total = fake_search  # type: ignore[assignment]
     first = await registry.execute(
         "search_poi",
         {"keyword": "赛里木湖国家级风景名胜区", "city": "博尔塔拉", "category": "景点"},
@@ -187,11 +190,12 @@ async def test_search_poi_reuses_alias_and_single_flight(settings, db):
     async def slow_search(keyword, city, category, limit=8):
         calls["n"] += 1
         await gate.wait()
-        return [
-            _poi("库尔德宁景区", "B3", 82.77, 43.25, "巩留", "poi:test:3")
-        ]
+        return (
+            [_poi("库尔德宁景区", "B3", 82.77, 43.25, "巩留", "poi:test:3")],
+            1,
+        )
 
-    registry.amap.search_poi = slow_search  # type: ignore[assignment]
+    registry.amap.search_poi_with_total = slow_search  # type: ignore[assignment]
     tasks = [
         asyncio.create_task(
             registry.execute(

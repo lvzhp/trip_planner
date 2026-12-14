@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { AskUserAnswer, CandidatePlace, Conflict, ContextTag, MessageSegment } from '../types'
 import { useAppStore } from '../stores/appStore'
@@ -708,28 +709,57 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
     </>
   )
 
+  // V6：数据到达后首屏骨架淡出、内容淡入（--dur-base 交叉淡入）
+  const sawFirstLoad = useRef(false)
+  const [skeletonExiting, setSkeletonExiting] = useState(false)
+  useLayoutEffect(() => {
+    if (loading && !trip) {
+      sawFirstLoad.current = true
+      return
+    }
+    if (!sawFirstLoad.current || !trip) return
+    sawFirstLoad.current = false
+    setSkeletonExiting(true)
+  }, [loading, trip])
+  // 退场计时单独放一个 effect：数据到达后 trip 继续更新不会误清掉定时器
+  useEffect(() => {
+    if (!skeletonExiting) return
+    const id = window.setTimeout(() => setSkeletonExiting(false), 200)
+    return () => window.clearTimeout(id)
+  }, [skeletonExiting])
+
+  const firstSkeleton = (
+    <div className="wb-first-skeleton">
+      <div className="wbfs-map" aria-hidden="true">
+        <span className="wbfs-sweep" />
+        <span className="wbfs-map-label">地图加载中…</span>
+      </div>
+      <div className="wbfs-panel" aria-hidden="true">
+        <div className="wbfs-day" />
+        <div className="wbfs-stats"><i /><i /><i /></div>
+        {[0, 1, 2].map(index => (
+          <div className="skeleton-row wbfs-card" key={index}>
+            <i />
+            <i />
+            <i />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+  const skeletonExitOverlay = skeletonExiting
+    ? createPortal(
+        <div className="wb-first-skeleton-overlay" aria-hidden="true">{firstSkeleton}</div>,
+        document.body,
+      )
+    : null
+
   if (loading && !trip) {
     // 首屏直出骨架：顶栏 + 地图占位 + 卡片骨架，不再是一整页 spinner（M1）
     return (
       <div className="workbench" aria-busy="true">
         <Topbar readonly={readonly} onExport={onExport} onMobileMenu={() => setMobileMenu(v => !v)} menuButtonRef={mobileMenuBtnRef} />
-        <div className="wb-first-skeleton">
-          <div className="wbfs-map" aria-hidden="true">
-            <span className="wbfs-sweep" />
-            <span className="wbfs-map-label">地图加载中…</span>
-          </div>
-          <div className="wbfs-panel" aria-hidden="true">
-            <div className="wbfs-day" />
-            <div className="wbfs-stats"><i /><i /><i /></div>
-            {[0, 1, 2].map(index => (
-              <div className="skeleton-row wbfs-card" key={index}>
-                <i />
-                <i />
-                <i />
-              </div>
-            ))}
-          </div>
-        </div>
+        {firstSkeleton}
       </div>
     )
   }
@@ -839,7 +869,8 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
 
   if (appearance === 'apple') {
     return (
-      <div className="workbench apple-appearance">
+      <div className={`workbench${skeletonExiting ? ' wb-content-in' : ''}`} data-appearance="apple">
+        {skeletonExitOverlay}
         <Topbar readonly={readonly} onExport={onExport} onMobileMenu={() => setMobileMenu(v => !v)} menuButtonRef={mobileMenuBtnRef} />
         <Suspense fallback={<div className="wb-loading"><span className="spinner" /><span>正在加载外观…</span></div>}>
           <AppleWorkspace
@@ -866,7 +897,8 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
 
   if (showChatOnly) {
     return (
-      <div className="workbench mobile-chat-shell">
+      <div className={`workbench mobile-chat-shell${skeletonExiting ? ' wb-content-in' : ''}`}>
+        {skeletonExitOverlay}
         <Topbar readonly={readonly} onExport={onExport} onMobileMenu={() => setMobileMenu(v => !v)} menuButtonRef={mobileMenuBtnRef} />
         <main className="mobile-chat-page">
           <ChatDayStrip compact onOpenBook={openBook} />
@@ -884,7 +916,8 @@ export function Workbench({ readonly = false, chatOnly = false }: { readonly?: b
   }
 
   return (
-    <div className={`workbench${planMode ? ' plan-mode' : ''}${!planMode && panelCollapsed && !mobile ? ' panel-collapsed' : ''}`}>
+    <div className={`workbench${planMode ? ' plan-mode' : ''}${!planMode && panelCollapsed && !mobile ? ' panel-collapsed' : ''}${skeletonExiting ? ' wb-content-in' : ''}`}>
+      {skeletonExitOverlay}
       <Topbar readonly={readonly} onExport={onExport} onMobileMenu={() => setMobileMenu(v => !v)} />
       <div className="wb-shell">
         {planMode && <DirectoryRail />}

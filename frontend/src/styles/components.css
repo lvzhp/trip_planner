@@ -1496,16 +1496,24 @@ body.splitting iframe, body.splitting .map-canvas { pointer-events: none; }
 @media (hover: none) {
   .composer-hint > span:not(.slash-cmd) { display: none; }
 }
-.speech-interim {
-  margin-top: var(--sp-1h);
-  padding: var(--sp-1) var(--sp-2);
-  border-radius: var(--r-sm);
-  background: var(--surface);
-  color: var(--text-muted);
-  font-size: var(--fs-12);
-  font-style: italic;
+/* F10：语音 interim 实时回填输入框——回显层与 textarea 同排版，
+   已确认文本正常色、未确认片段用 --text-faint 占位，final 时并入 text 转正常色 */
+.composer-input-wrap { flex: 1; min-width: 0; position: relative; }
+.composer-input-wrap textarea { width: 100%; display: block; }
+.composer-echo {
+  position: absolute;
+  inset: 0;
+  padding: var(--sp-0) 0;
+  overflow: hidden;
+  pointer-events: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  font-size: var(--fs-14);
+  line-height: 1.5;
+  color: var(--text);
 }
-.speech-interim .od-icon { --od-icon-size: 12px; margin-right: var(--sp-1); }
+.composer-interim { color: var(--text-faint); }
+.composer textarea.echoing { color: transparent; caret-color: var(--text); }
 .speech-error {
   display: flex;
   align-items: center;
@@ -2264,7 +2272,8 @@ body.panel-collapsed .panel-toggle .od-icon { transform: rotate(180deg); }
     border-top: 1px solid var(--border);
     border-radius: var(--r-lg) var(--r-lg) 0 0;
     transform: translateY(calc(100% - 64px));
-    transition: transform var(--dur-slow) var(--ease);
+    /* V7：底部 sheet 吸附属于中频动效，用 --dur-base */
+    transition: transform var(--dur-base) var(--ease);
   }
   .trip-panel.collapsed { transform: translateY(calc(100% - 64px)); }
   .trip-panel.half { transform: translateY(50%); }
@@ -2934,8 +2943,8 @@ body.panel-collapsed .panel-toggle .od-icon { transform: rotate(180deg); }
    布局 v2：左侧竖排导航 + 对话/地图双栏 + 地图浮层放大 + 行程卡片浮层
    ========================================================================== */
 
-/* 数字等宽：时间 / 预算 / 进度 / 里程都不再随字宽抖动 */
-html, body { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+/* U1：数字等宽只在需要纵向对齐的列上按选择器声明（见上方各处 tabular-nums），
+   不再全局挂到 html/body——标题与正文数字保持比例字宽，避免破坏字距。 */
 
 .wb-shell { display: flex; flex: 1 1 auto; min-height: 0; }
 .wb-body { flex: 1 1 auto; min-width: 0; }
@@ -3573,7 +3582,8 @@ html, body { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1
 .source-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .source-link .source-link-icon { --od-icon-size: 12px; flex: none; }
 .source-link .source-link-out { --od-icon-size: 10px; flex: none; opacity: .55; }
-.source-link-label { overflow: hidden; text-overflow: ellipsis; }
+.source-link-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.source-link-app { flex: none; color: var(--text-faint); font-size: var(--fs-11); }
 .source-link-sm { min-height: 28px; }
 .source-link-row {
   min-height: 36px;

@@ -1354,6 +1354,9 @@ class ToolRegistry:
                         invoke(), timeout=self.settings.tool_timeout_seconds
                     )
                 outcome.duration_ms = int((time.perf_counter() - started) * 1000)
+                # F1 兜底模板：{name} 完成
+                if outcome.ok and not (outcome.summary or "").strip():
+                    outcome.summary = f"{name} 完成"
                 return outcome
             except asyncio.TimeoutError:
                 if name == ToolName.DISPATCH_RESEARCH:
@@ -1426,18 +1429,21 @@ class ToolRegistry:
             city = args.get("city") or None
             category = args.get("category") or None
             if source == "real":
-                pois = await self.amap.search_poi(keyword, city, category, 8)
+                pois, found_total = await self.amap.search_poi_with_total(
+                    keyword, city, category, 8
+                )
                 origin = "amap"
             else:
                 pois = mock_search_poi(keyword, city, category, 8)
+                found_total = len(pois)
                 origin = "mock"
             return ToolOutcome(
                 ok=True,
                 tool=name,
                 data={"source": origin, "results": [p.model_dump(mode="json") for p in pois]},
-                # 结果摘要说「查到了什么」，关键词已在 tool_call 的进行时摘要里，不重复（F1）
+                # F1 模板：找到 N 个地点，采用 M 个（M 为本轮返回给规划层的候选数）
                 summary=(
-                    f"找到 {len(pois)} 个地点"
+                    f"找到 {found_total} 个地点，采用 {len(pois)} 个"
                     if pois
                     else f"没有找到「{keyword}」的地点"
                 ),
@@ -1487,7 +1493,7 @@ class ToolRegistry:
                 ok=True,
                 tool=name,
                 data={"source": "mock", **result.model_dump(mode="json")},
-                summary=f"检索「{query}」· {len(result.results)} 条来源",
+                summary=f"检索 {len(result.results)} 条来源",
                 source_refs=[result.source_ref],
             )
 
@@ -1506,7 +1512,7 @@ class ToolRegistry:
                     "source_ref": ref,
                 },
                 summary=(
-                    f"读取来源 · {url.split('//', 1)[-1].split('/', 1)[0]}"
+                    f"检索 1 条来源 · {url.split('//', 1)[-1].split('/', 1)[0]}"
                     f"（{len(page.get('content') or '')} 字）"
                 ),
                 source_refs=[ref],
@@ -1677,7 +1683,8 @@ class ToolRegistry:
                 outcome.data["amap_business_time"] = amap_text
                 # 单个地点的营业时间核实：比通用的「已核实」更能说明查了什么（F1）
                 if outcome.data.get("status") == EvidenceStatus.VERIFIED.value:
-                    outcome.summary = f"已核实「{poi}」的营业时间"
+                    # F1 模板：已核实 {n} 个地点的营业时间（本工具单次核实 1 个地点）
+                    outcome.summary = f"已核实 1 个地点的营业时间 · {poi}"
             return outcome
 
         if name == ToolName.SOCIAL_DIGEST:
@@ -1827,7 +1834,7 @@ class ToolRegistry:
             ok=True,
             tool=ToolName.WEB_SEARCH,
             data=data,
-            summary=f"搜索「{query}」· {len(data['results'])} 条来源"
+            summary=f"检索 {len(data['results'])} 条来源"
             + (f" · {len(errors)} 个源失败" if errors else ""),
             source_refs=[ref, *refs],
         )

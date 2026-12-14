@@ -348,7 +348,7 @@ CLIENT_CONFIG_DEFAULT: dict[str, dict[str, Any]] = {
     },
     "timings": {
         "agentHintAfterMs": 20000,
-        "doneFlashMs": 500,
+        "doneFlashMs": 200,
     },
 }
 

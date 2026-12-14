@@ -403,6 +403,14 @@ body.list-page {
 }
 
 /* ---------- 回合完成 / 停止（V1 / F4） ---------- */
+/* 数据到达后内容侧淡入（与骨架退场重叠形成交叉淡入） */
+@keyframes wb-content-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.wb-content-in {
+  animation: wb-content-in var(--dur-base) var(--ease);
+}
 .agent-done-row {
   align-items: center;
   color: var(--text-faint);
@@ -777,6 +785,21 @@ body.panel-collapsed .map-controls-tr {
   display: flex;
   padding: var(--sp-3);
   gap: var(--sp-3);
+}
+/* V6：数据到达后骨架退场与内容交叉淡入（--dur-base，只动 opacity） */
+.wb-first-skeleton-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: flex;
+  padding-top: calc(var(--topbar-h) + var(--safe-top, 0px));
+  background: var(--surface);
+  pointer-events: none;
+  animation: wb-skeleton-out var(--dur-base) var(--ease) forwards;
+}
+@keyframes wb-skeleton-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 .wbfs-map {
   position: relative;

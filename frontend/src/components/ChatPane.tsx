@@ -195,7 +195,8 @@ export function ChatPane({
     prevSending.current = sending
     if (!wasSending || sending || sendError || stopped) return
     setJustDone(true)
-    const id = window.setTimeout(() => setJustDone(false), clientTimings?.doneFlashMs ?? 500)
+    // V1：done 态勾号 0.2s 淡入后消失
+    const id = window.setTimeout(() => setJustDone(false), clientTimings?.doneFlashMs ?? 200)
     return () => window.clearTimeout(id)
   }, [sending, sendError, stopped, clientTimings?.doneFlashMs])
 

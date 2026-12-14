@@ -9,6 +9,7 @@
     "build": "tsc -b && vite build",
     "build:app": "tsc -b && vite build --mode app",
     "typecheck": "tsc -b",
+    "lint:surface": "node scripts/check-surface-rules.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "cap:add:ios": "cap add ios",
     "cap:add:android": "cap add android",
